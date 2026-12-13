@@ -1,0 +1,575 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAuthenticatedUser() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && (request.auth.token.email_verified == true
+            || request.auth.token.firebase.sign_in_provider == 'password');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(email) {
+      return email is string && email.size() >= 5 && email.size() <= 120;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'ndurumwangi254@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function userActive() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || (isAuthenticatedUser() && userDocExists() && userActive() && userRole() == 'owner');
+    }
+
+    function isAttendant() {
+      return isAuthenticatedUser() && userDocExists() && userActive() && userRole() == 'attendant';
+    }
+
+    function isTechnician() {
+      return isAuthenticatedUser() && userDocExists() && userActive() && userRole() == 'technician';
+    }
+
+    function isStaff() {
+      return isOwner() || isAttendant() || isTechnician();
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidLocation(data) {
+      return data.keys().hasAll(['id', 'name', 'town', 'address', 'phone', 'hours', 'isPrimary', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'town', 'address', 'phone', 'hours', 'isPrimary', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.town is string && data.town.size() >= 2 && data.town.size() <= 80
+        && data.address is string && data.address.size() >= 2 && data.address.size() <= 160
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30
+        && data.hours is string && data.hours.size() >= 3 && data.hours.size() <= 80
+        && data.isPrimary is bool
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffDirectoryEntry(data) {
+      return data.keys().hasAll(['email', 'fullName', 'role', 'locationId', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'username', 'authMethod', 'uid', 'passwordHash', 'fullName', 'role', 'locationId', 'specialty', 'active', 'createdAt', 'updatedAt'])
+        && isValidEmailKey(data.email)
+        && (!data.keys().hasAny(['username']) || (data.username is string && data.username.size() <= 60))
+        && (!data.keys().hasAny(['authMethod']) || data.authMethod in ['password', 'terminal_password', 'google'])
+        && (!data.keys().hasAny(['uid']) || (data.uid is string && data.uid.size() <= 128))
+        && (!data.keys().hasAny(['passwordHash']) || (data.passwordHash is string && data.passwordHash.size() <= 200))
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100
+        && data.role in ['owner', 'attendant', 'technician']
+        && isValidId(data.locationId)
+        && (!data.keys().hasAny(['specialty']) || (data.specialty is string && data.specialty.size() <= 100))
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'locationId', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'locationId', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidEmailKey(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['owner', 'attendant', 'technician']
+        && isValidId(data.locationId)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffRosterMember(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'locationId', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'locationId', 'specialty', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['owner', 'attendant', 'technician']
+        && isValidId(data.locationId)
+        && (!data.keys().hasAny(['specialty']) || (data.specialty is string && data.specialty.size() <= 100))
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'sku', 'barcode', 'name', 'category', 'brand', 'costPrice', 'sellingPrice', 'reorderLevel', 'unit', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'sku', 'barcode', 'name', 'category', 'brand', 'costPrice', 'sellingPrice', 'reorderLevel', 'unit', 'imageKey', 'photoUrl', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40
+        && data.barcode is string && data.barcode.size() >= 3 && data.barcode.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category in ['Chargers & Cables', 'Power Banks', 'Audio & Earbuds', 'Cases & Protection', 'Spare Parts', 'Smart Gadgets']
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.costPrice is number && data.costPrice >= 0
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && data.reorderLevel is number && data.reorderLevel >= 0
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && (!data.keys().hasAny(['imageKey']) || (data.imageKey is string && data.imageKey.size() <= 64))
+        && (!data.keys().hasAny(['photoUrl']) || (data.photoUrl is string && data.photoUrl.size() <= 300))
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicCatalogItem(data) {
+      return data.keys().hasAll(['id', 'name', 'category', 'brand', 'sellingPrice', 'inStock', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'category', 'brand', 'sellingPrice', 'imageKey', 'photoUrl', 'inStock', 'active', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && (!data.keys().hasAny(['imageKey']) || (data.imageKey is string && data.imageKey.size() <= 64))
+        && (!data.keys().hasAny(['photoUrl']) || (data.photoUrl is string && data.photoUrl.size() <= 300))
+        && data.inStock is bool
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryLevel(data) {
+      return data.keys().hasAll(['id', 'locationId', 'productId', 'productName', 'sku', 'barcode', 'category', 'sellingPrice', 'quantity', 'reorderLevel', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'locationId', 'productId', 'productName', 'sku', 'barcode', 'category', 'sellingPrice', 'quantity', 'reorderLevel', 'photoUrl', 'updatedByUid', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.locationId)
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40
+        && data.barcode is string && data.barcode.size() >= 3 && data.barcode.size() <= 64
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.sellingPrice is number && data.sellingPrice >= 0
+        && data.quantity is number && data.quantity >= 0
+        && data.reorderLevel is number && data.reorderLevel >= 0
+        && (!data.keys().hasAny(['photoUrl']) || (data.photoUrl is string && data.photoUrl.size() <= 300))
+        && isValidId(data.updatedByUid)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll(['id', 'locationId', 'productId', 'productName', 'type', 'quantityDelta', 'previousQty', 'newQty', 'referenceId', 'performedByUid', 'performedByName', 'createdAt'])
+        && data.keys().hasOnly(['id', 'locationId', 'productId', 'productName', 'type', 'quantityDelta', 'previousQty', 'newQty', 'referenceId', 'note', 'performedByUid', 'performedByName', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.locationId)
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 120
+        && data.type in ['stock_in', 'sale_deduction', 'sale_cancellation_restock', 'repair_part_usage', 'adjustment', 'transfer_in', 'transfer_out']
+        && data.quantityDelta is number
+        && data.previousQty is number && data.previousQty >= 0
+        && data.newQty is number && data.newQty >= 0
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 80
+        && (!data.keys().hasAny(['note']) || (data.note is string && data.note.size() <= 240))
+        && isValidId(data.performedByUid)
+        && data.performedByName is string && data.performedByName.size() >= 1 && data.performedByName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSaleOrder(data) {
+      return data.keys().hasAll(['id', 'receiptNumber', 'locationId', 'attendantUid', 'attendantName', 'customerName', 'customerPhone', 'items', 'subtotal', 'discount', 'totalAmount', 'paymentMethod', 'paymentStatus', 'orderStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'receiptNumber', 'locationId', 'attendantUid', 'attendantName', 'customerName', 'customerPhone', 'items', 'subtotal', 'discount', 'totalAmount', 'paymentMethod', 'mpesaRef', 'amountReceived', 'changeDue', 'paymentStatus', 'orderStatus', 'settledByUid', 'settledByName', 'paidAt', 'cancelledByUid', 'cancelledByName', 'cancelReason', 'cancelledAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.receiptNumber is string && data.receiptNumber.size() >= 4 && data.receiptNumber.size() <= 40
+        && isValidId(data.locationId)
+        && isValidId(data.attendantUid)
+        && data.attendantName is string && data.attendantName.size() >= 1 && data.attendantName.size() <= 100
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() <= 30
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && data.totalAmount is number && data.totalAmount >= 0
+        && data.paymentMethod in ['cash', 'mpesa', 'card', 'credit']
+        && (!data.keys().hasAny(['mpesaRef']) || (data.mpesaRef is string && data.mpesaRef.size() <= 40))
+        && (!data.keys().hasAny(['amountReceived']) || (data.amountReceived is number && data.amountReceived >= 0))
+        && (!data.keys().hasAny(['changeDue']) || (data.changeDue is number && data.changeDue >= 0))
+        && data.paymentStatus in ['paid', 'unpaid']
+        && data.orderStatus in ['completed', 'cancelled']
+        && (!data.keys().hasAny(['settledByUid']) || (data.settledByUid is string && data.settledByUid.size() <= 128))
+        && (!data.keys().hasAny(['settledByName']) || (data.settledByName is string && data.settledByName.size() <= 100))
+        && (!data.keys().hasAny(['paidAt']) || data.paidAt == null || data.paidAt is timestamp)
+        && (!data.keys().hasAny(['cancelledByUid']) || (data.cancelledByUid is string && data.cancelledByUid.size() <= 128))
+        && (!data.keys().hasAny(['cancelledByName']) || (data.cancelledByName is string && data.cancelledByName.size() <= 100))
+        && (!data.keys().hasAny(['cancelReason']) || (data.cancelReason is string && data.cancelReason.size() <= 240))
+        && (!data.keys().hasAny(['cancelledAt']) || data.cancelledAt == null || data.cancelledAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepairTicket(data) {
+      return data.keys().hasAll(['id', 'ticketNumber', 'locationId', 'customerName', 'customerPhone', 'deviceBrand', 'deviceModel', 'issueDescription', 'status', 'assignedTechnicianUid', 'assignedTechnicianName', 'createdByUid', 'partsUsed', 'estimatedCost', 'finalCost', 'paymentStatus', 'paymentMethod', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ticketNumber', 'locationId', 'customerName', 'customerPhone', 'deviceBrand', 'deviceModel', 'imeiOrSerial', 'issueDescription', 'status', 'assignedTechnicianUid', 'assignedTechnicianName', 'createdByUid', 'diagnosisNotes', 'partsUsed', 'estimatedCost', 'finalCost', 'paymentStatus', 'paymentMethod', 'mpesaRef', 'amountReceived', 'changeDue', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.ticketNumber is string && data.ticketNumber.size() >= 4 && data.ticketNumber.size() <= 40
+        && isValidId(data.locationId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30
+        && data.deviceBrand is string && data.deviceBrand.size() >= 1 && data.deviceBrand.size() <= 60
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80
+        && (!data.keys().hasAny(['imeiOrSerial']) || (data.imeiOrSerial is string && data.imeiOrSerial.size() <= 64))
+        && data.issueDescription is string && data.issueDescription.size() >= 3 && data.issueDescription.size() <= 400
+        && data.status in ['received', 'diagnosing', 'awaiting_parts', 'in_repair', 'ready_for_pickup', 'completed', 'cancelled']
+        && data.assignedTechnicianUid is string && data.assignedTechnicianUid.size() <= 128
+        && data.assignedTechnicianName is string && data.assignedTechnicianName.size() <= 100
+        && isValidId(data.createdByUid)
+        && (!data.keys().hasAny(['diagnosisNotes']) || (data.diagnosisNotes is string && data.diagnosisNotes.size() <= 500))
+        && data.partsUsed is list && data.partsUsed.size() <= 20 && (data.partsUsed.size() == 0 || data.partsUsed[0] is map)
+        && data.estimatedCost is number && data.estimatedCost >= 0
+        && data.finalCost is number && data.finalCost >= 0
+        && data.paymentStatus in ['unpaid', 'paid']
+        && data.paymentMethod in ['cash', 'mpesa', 'card', 'credit']
+        && (!data.keys().hasAny(['mpesaRef']) || (data.mpesaRef is string && data.mpesaRef.size() <= 40))
+        && (!data.keys().hasAny(['amountReceived']) || (data.amountReceived is number && data.amountReceived >= 0))
+        && (!data.keys().hasAny(['changeDue']) || (data.changeDue is number && data.changeDue >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Connection Health Check
+    // -------------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Store Locations (Public storefront read, Owner write)
+    // -------------------------------------------------------------------------
+    match /locations/{locationId} {
+      allow get: if isValidId(locationId);
+      allow list: if true;
+      allow create: if isOwner() && isValidId(locationId) && isValidLocation(incoming())
+        && incoming().id == locationId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner() && isValidId(locationId) && isValidLocation(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Staff Directory (Owner-controlled email whitelist — PII protected)
+    // -------------------------------------------------------------------------
+    match /staff_directory/{emailKey} {
+      allow get: if isValidEmailKey(emailKey)
+        && (isOwner() || (isVerifiedUser() && request.auth.token.email == emailKey));
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && isValidEmailKey(emailKey)
+        && isValidStaffDirectoryEntry(incoming())
+        && incoming().email == emailKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidEmailKey(emailKey)
+        && isValidStaffDirectoryEntry(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner() && isValidEmailKey(emailKey) && emailKey != 'ndurumwangi254@gmail.com';
+    }
+
+    // -------------------------------------------------------------------------
+    // User Profiles (PII isolated to owner + profile owner)
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner() || (isAuthenticatedUser() && request.auth.uid == uid));
+      allow list: if isOwner();
+      allow create: if isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || (isVerifiedUser()
+            && request.auth.uid == uid
+            && incoming().email == request.auth.token.email
+            && isBootstrappedOwner()
+            && incoming().role == 'owner'
+            && incoming().active == true)
+          || (isVerifiedUser()
+            && request.auth.uid == uid
+            && incoming().email == request.auth.token.email
+            && exists(/databases/$(database)/documents/staff_directory/$(request.auth.token.email))
+            && get(/databases/$(database)/documents/staff_directory/$(request.auth.token.email)).data.active == true
+            && incoming().role == get(/databases/$(database)/documents/staff_directory/$(request.auth.token.email)).data.role
+            && incoming().locationId == get(/databases/$(database)/documents/staff_directory/$(request.auth.token.email)).data.locationId
+            && incoming().active == true)
+        );
+      allow update: if isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || (isAuthenticatedUser()
+              && request.auth.uid == uid
+              && incoming().role == existing().role
+              && incoming().active == existing().active
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Operational Staff Roster (No PII, readable by staff for repair assignments)
+    // -------------------------------------------------------------------------
+    match /staff_roster/{uid} {
+      allow get: if isValidId(uid) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(uid)
+        && isValidStaffRosterMember(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || (isVerifiedUser()
+              && request.auth.uid == uid
+              && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+              && incoming().role == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+              && incoming().active == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.active)
+        );
+      allow update: if isValidId(uid)
+        && isValidStaffRosterMember(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || (isAuthenticatedUser()
+              && request.auth.uid == uid
+              && incoming().role == existing().role
+              && incoming().active == existing().active
+              && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isOwner() && isValidId(uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // Master Products Catalog (Supplier costPrice protected to staff)
+    // -------------------------------------------------------------------------
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isOwner()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Storefront Catalog (No supplier cost margins)
+    // -------------------------------------------------------------------------
+    match /public_catalog/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isOwner()
+        && isValidId(productId)
+        && isValidPublicCatalogItem(incoming())
+        && incoming().id == productId
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(productId)
+        && isValidPublicCatalogItem(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || incoming().diff(existing()).affectedKeys().hasOnly(['inStock', 'updatedAt'])
+        );
+      allow delete: if isOwner() && isValidId(productId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Multi-Location Inventory Levels
+    // -------------------------------------------------------------------------
+    match /inventory/{inventoryId} {
+      allow get: if isValidId(inventoryId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isOwner()
+        && isValidId(inventoryId)
+        && isValidInventoryLevel(incoming())
+        && incoming().id == inventoryId
+        && existsAfter(/databases/$(database)/documents/locations/$(incoming().locationId))
+        && existsAfter(/databases/$(database)/documents/products/$(incoming().productId))
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(inventoryId)
+        && isValidInventoryLevel(incoming())
+        && incoming().id == existing().id
+        && incoming().locationId == existing().locationId
+        && incoming().productId == existing().productId
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          || ((isAttendant() || isTechnician())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedByUid', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Immutable Stock Movement Audit Ledger
+    // -------------------------------------------------------------------------
+    match /stock_movements/{movementId} {
+      allow get: if isValidId(movementId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isStaff()
+        && isValidId(movementId)
+        && isValidStockMovement(incoming())
+        && incoming().id == movementId
+        && incoming().performedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // POS Sales, Unpaid Credit Orders & Cancelled Orders
+    // -------------------------------------------------------------------------
+    match /sales/{saleId} {
+      allow get: if isValidId(saleId) && (isOwner() || isAttendant());
+      allow list: if isOwner() || isAttendant();
+      allow create: if (isOwner() || isAttendant())
+        && isValidId(saleId)
+        && isValidSaleOrder(incoming())
+        && incoming().id == saleId
+        && incoming().attendantUid == request.auth.uid
+        && incoming().orderStatus == 'completed'
+        && exists(/databases/$(database)/documents/locations/$(incoming().locationId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if (isOwner() || isAttendant())
+        && isValidId(saleId)
+        && isValidSaleOrder(incoming())
+        && existing().orderStatus != 'cancelled'
+        && incoming().id == existing().id
+        && incoming().receiptNumber == existing().receiptNumber
+        && incoming().locationId == existing().locationId
+        && incoming().attendantUid == existing().attendantUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().paymentStatus == 'unpaid'
+            && existing().orderStatus == 'completed'
+            && incoming().paymentStatus == 'paid'
+            && incoming().orderStatus == 'completed'
+            && incoming().settledByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'mpesaRef', 'amountReceived', 'changeDue', 'paidAt', 'settledByUid', 'settledByName', 'updatedAt']))
+          ||
+          (existing().orderStatus == 'completed'
+            && incoming().orderStatus == 'cancelled'
+            && incoming().cancelledByUid == request.auth.uid
+            && incoming().keys().hasAll(['cancelReason'])
+            && incoming().cancelReason is string
+            && incoming().cancelReason.size() >= 3
+            && incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'cancelledByUid', 'cancelledByName', 'cancelReason', 'cancelledAt', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Mobile Phone Repair Tickets & Technician Assignments
+    // -------------------------------------------------------------------------
+    match /repairs/{repairId} {
+      allow get: if isValidId(repairId) && (
+        isOwner()
+        || isAttendant()
+        || (isTechnician() && (existing().assignedTechnicianUid == request.auth.uid || existing().assignedTechnicianUid == ''))
+      );
+      allow list: if isOwner()
+        || isAttendant()
+        || (isTechnician() && (resource.data.assignedTechnicianUid == request.auth.uid || resource.data.assignedTechnicianUid == ''));
+      allow create: if isStaff()
+        && isValidId(repairId)
+        && isValidRepairTicket(incoming())
+        && incoming().id == repairId
+        && incoming().createdByUid == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/locations/$(incoming().locationId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isStaff()
+        && isValidId(repairId)
+        && isValidRepairTicket(incoming())
+        && incoming().id == existing().id
+        && incoming().ticketNumber == existing().ticketNumber
+        && incoming().locationId == existing().locationId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOwner()
+          ||
+          (isTechnician()
+            && (existing().assignedTechnicianUid == request.auth.uid || existing().assignedTechnicianUid == '')
+            && incoming().assignedTechnicianUid == request.auth.uid
+            && existing().status != 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'diagnosisNotes', 'partsUsed', 'estimatedCost', 'finalCost', 'assignedTechnicianUid', 'assignedTechnicianName', 'updatedAt']))
+          ||
+          (isAttendant()
+            && existing().status != 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentMethod', 'mpesaRef', 'amountReceived', 'changeDue', 'status', 'finalCost', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+  }
+}

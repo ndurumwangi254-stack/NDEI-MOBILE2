@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+
+# Build & output artifacts
+build/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Environment variables & local config overrides
+.env
+.env.*
+!.env.example
+*.env
+*.env.local
+
+# Secret keys, certificates & service account credentials
+*.key
+*.pem
+*.crt
+*.cer
+*.csr
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.secret
+*.secrets
+secrets/
+.secrets/
+*service-account*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+google-services.json
+GoogleService-Info.plist
+credentials.json
+client_secret*.json
+
+# Local runtime POS data, uploaded photos & caches
+.data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Logs & diagnostics
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

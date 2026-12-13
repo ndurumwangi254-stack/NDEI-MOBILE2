@@ -1,0 +1,6 @@
+{
+  "name": "Ndei Mobile Accessories POS & Repair",
+  "description": "Real-time POS, multi-location inventory, receipt printing, and phone repair management system for Ndei Mobile Accessories in Karatina Town, Nyeri.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

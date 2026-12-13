@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "Location": {
+      "title": "Store Location",
+      "description": "Physical shop branch or kiosk for multi-location inventory and POS tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "town": { "type": "string", "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "hours": { "type": "string", "maxLength": 80 },
+        "isPrimary": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "town", "address", "phone", "hours", "isPrimary", "active", "createdAt", "updatedAt"]
+    },
+    "StaffDirectoryEntry": {
+      "title": "Staff Directory Entry",
+      "description": "Owner-managed whitelist and staff credential metadata mapping staff logins to roles and assigned branches.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 60 },
+        "authMethod": { "type": "string", "enum": ["password", "terminal_password", "google"] },
+        "uid": { "type": "string", "maxLength": 128 },
+        "passwordHash": { "type": "string", "maxLength": 200 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["owner", "attendant", "technician"] },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "specialty": { "type": "string", "maxLength": 100 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "role", "locationId", "active", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "Authenticated User Profile",
+      "description": "Private authenticated staff account linked to Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["owner", "attendant", "technician"] },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "locationId", "active", "createdAt", "updatedAt"]
+    },
+    "StaffRosterMember": {
+      "title": "Staff Roster Member",
+      "description": "Operational non-PII staff identity used for repair assignments and POS attribution.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["owner", "attendant", "technician"] },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "specialty": { "type": "string", "maxLength": 100 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "locationId", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product SKU",
+      "description": "Master catalog item with barcode, pricing, and reorder thresholds.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 40 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Chargers & Cables", "Power Banks", "Audio & Earbuds", "Cases & Protection", "Spare Parts", "Smart Gadgets"] },
+        "brand": { "type": "string", "maxLength": 60 },
+        "costPrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 24 },
+        "imageKey": { "type": "string", "maxLength": 64 },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sku", "barcode", "name", "category", "brand", "costPrice", "sellingPrice", "reorderLevel", "unit", "active", "createdAt", "updatedAt"]
+    },
+    "PublicCatalogItem": {
+      "title": "Public Storefront Item",
+      "description": "Publicly visible retail item without supplier cost margins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "brand": { "type": "string", "maxLength": 60 },
+        "sellingPrice": { "type": "number" },
+        "imageKey": { "type": "string", "maxLength": 64 },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "inStock": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "brand", "sellingPrice", "inStock", "active", "updatedAt"]
+    },
+    "InventoryLevel": {
+      "title": "Branch Inventory Level",
+      "description": "Real-time per-location stock count for a product SKU.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 120 },
+        "sku": { "type": "string", "maxLength": 40 },
+        "barcode": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 60 },
+        "sellingPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "updatedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "locationId", "productId", "productName", "sku", "barcode", "category", "sellingPrice", "quantity", "reorderLevel", "updatedByUid", "updatedAt"]
+    },
+    "StockMovement": {
+      "title": "Stock Movement Ledger Entry",
+      "description": "Immutable inventory audit record for stock additions, POS sales, cancellations, and repair part usage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "enum": ["stock_in", "sale_deduction", "sale_cancellation_restock", "repair_part_usage", "adjustment", "transfer_in", "transfer_out"] },
+        "quantityDelta": { "type": "number" },
+        "previousQty": { "type": "number" },
+        "newQty": { "type": "number" },
+        "referenceId": { "type": "string", "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 240 },
+        "performedByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "performedByName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "locationId", "productId", "productName", "type", "quantityDelta", "previousQty", "newQty", "referenceId", "performedByUid", "performedByName", "createdAt"]
+    },
+    "SaleOrder": {
+      "title": "POS Sale Order",
+      "description": "POS transaction supporting paid sales, unpaid credit sales, receipt printing, and wrong-sale cancellation tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptNumber": { "type": "string", "maxLength": 40 },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attendantUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attendantName": { "type": "string", "maxLength": 100 },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "mpesa", "card", "credit"] },
+        "mpesaRef": { "type": "string", "maxLength": 40 },
+        "amountReceived": { "type": "number" },
+        "changeDue": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["paid", "unpaid"] },
+        "orderStatus": { "type": "string", "enum": ["completed", "cancelled"] },
+        "settledByUid": { "type": "string", "maxLength": 128 },
+        "settledByName": { "type": "string", "maxLength": 100 },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "cancelledByUid": { "type": "string", "maxLength": 128 },
+        "cancelledByName": { "type": "string", "maxLength": 100 },
+        "cancelReason": { "type": "string", "maxLength": 240 },
+        "cancelledAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "receiptNumber", "locationId", "attendantUid", "attendantName", "customerName", "customerPhone", "items", "subtotal", "discount", "totalAmount", "paymentMethod", "paymentStatus", "orderStatus", "createdAt", "updatedAt"]
+    },
+    "RepairTicket": {
+      "title": "Mobile Phone Repair Ticket",
+      "description": "Phone repair intake, technician assignment, diagnostic notes, parts usage, and completion status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketNumber": { "type": "string", "maxLength": 40 },
+        "locationId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 100 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "deviceBrand": { "type": "string", "maxLength": 60 },
+        "deviceModel": { "type": "string", "maxLength": 80 },
+        "imeiOrSerial": { "type": "string", "maxLength": 64 },
+        "issueDescription": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["received", "diagnosing", "awaiting_parts", "in_repair", "ready_for_pickup", "completed", "cancelled"] },
+        "assignedTechnicianUid": { "type": "string", "maxLength": 128 },
+        "assignedTechnicianName": { "type": "string", "maxLength": 100 },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "diagnosisNotes": { "type": "string", "maxLength": 500 },
+        "partsUsed": { "type": "array" },
+        "estimatedCost": { "type": "number" },
+        "finalCost": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "paid"] },
+        "paymentMethod": { "type": "string", "enum": ["cash", "mpesa", "card", "credit"] },
+        "mpesaRef": { "type": "string", "maxLength": 40 },
+        "amountReceived": { "type": "number" },
+        "changeDue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketNumber", "locationId", "customerName", "customerPhone", "deviceBrand", "deviceModel", "issueDescription", "status", "assignedTechnicianUid", "assignedTechnicianName", "createdByUid", "partsUsed", "estimatedCost", "finalCost", "paymentStatus", "paymentMethod", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/Location" },
+      "description": "Shop branches and kiosks for multi-location stock and sales tracking."
+    },
+    "/staff_directory/{emailKey}": {
+      "schema": { "$ref": "#/entities/StaffDirectoryEntry" },
+      "description": "Owner-controlled staff authorization directory keyed by lowercase email."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile with PII isolated to self and owner."
+    },
+    "/staff_roster/{uid}": {
+      "schema": { "$ref": "#/entities/StaffRosterMember" },
+      "description": "Operational non-PII staff roster for technician assignments and POS attribution."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Master SKU catalog including barcodes and supplier cost prices."
+    },
+    "/public_catalog/{productId}": {
+      "schema": { "$ref": "#/entities/PublicCatalogItem" },
+      "description": "Public storefront product showcase excluding sensitive supplier costs."
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/InventoryLevel" },
+      "description": "Real-time stock quantities per store location and product SKU."
+    },
+    "/stock_movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Immutable stock movement audit log."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleOrder" },
+      "description": "POS sale receipts, unpaid credit invoices, and cancelled order audit records."
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/RepairTicket" },
+      "description": "Mobile phone repair jobs, status transitions, and technician assignments."
+    }
+  }
+}
