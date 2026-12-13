@@ -1,5 +1,7 @@
-# Dependencies
+# Dependencies & Python caches
 node_modules/
+__pycache__/
+*.py[cod]
 
 # Build & output artifacts
 build/

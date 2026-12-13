@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx backend/server.ts",
-    "start": "node backend/server.ts",
+    "dev": "python3 backend/server.py",
+    "start": "NODE_ENV=production python3 backend/server.py",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
