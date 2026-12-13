@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { connectAuthEmulator, getAuth, GoogleAuthProvider } from "firebase/auth";
 import { doc, getDocFromServer, getFirestore } from "firebase/firestore";
 import firebaseConfig from "../../../firebase-applet-config.json";
 const app = initializeApp(firebaseConfig);
@@ -7,10 +7,33 @@ const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 const auth = getAuth(app);
 const googleAuthProvider = new GoogleAuthProvider();
 googleAuthProvider.setCustomParameters({ prompt: "select_account" });
+
+const emulatorUrl = (import.meta.env.VITE_FIREBASE_AUTH_EMULATOR_URL || "").trim();
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+if (emulatorUrl && isLocalHost) {
+  connectAuthEmulator(auth, emulatorUrl, { disableWarnings: true });
+}
+
 function getStaffCreatorAuth() {
   const existing = getApps().find((a) => a.name === "staff-creator");
   const secondaryApp = existing || initializeApp(firebaseConfig, "staff-creator");
-  return getAuth(secondaryApp);
+  const secondaryAuth = getAuth(secondaryApp);
+  if (emulatorUrl && isLocalHost && !secondaryAuth.emulatorConfig) {
+    connectAuthEmulator(secondaryAuth, emulatorUrl, { disableWarnings: true });
+  }
+  return secondaryAuth;
+}
+
+function formatFirebaseAuthError(err, fallbackMessage) {
+  const code = err?.code || "";
+  const msg = err instanceof Error ? err.message : "";
+  if (code === "auth/unauthorized-domain" || msg.includes("auth/unauthorized-domain")) {
+    const host = typeof window !== "undefined" ? window.location.hostname : "localhost";
+    return `Domain "${host}" is not authorized for Firebase Auth yet. Add "${host}" in Firebase Console → Project "${firebaseConfig.projectId}" → Authentication → Settings → Authorized domains.`;
+  }
+  return msg || fallbackMessage;
 }
 const OperationType = Object.freeze({
   CREATE: "create",
@@ -54,6 +77,7 @@ export {
   OperationType,
   auth,
   db,
+  formatFirebaseAuthError,
   getStaffCreatorAuth,
   googleAuthProvider,
   handleFirestoreError

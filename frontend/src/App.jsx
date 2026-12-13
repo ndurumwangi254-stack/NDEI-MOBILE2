@@ -20,6 +20,7 @@ import { TechnicianDashboard } from "./components/TechnicianDashboard";
 import {
   auth,
   db,
+  formatFirebaseAuthError,
   googleAuthProvider,
   handleFirestoreError,
   OperationType
@@ -319,7 +320,7 @@ function PosApplication() {
     try {
       await signInWithPopup(auth, googleAuthProvider);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : "Google sign-in cancelled.");
+      setAuthError(formatFirebaseAuthError(err, "Google sign-in cancelled."));
     }
   };
   const handlePasswordSignIn = async (loginIdentifier, password) => {
@@ -411,7 +412,7 @@ function PosApplication() {
         setTerminalError("Only Mr. Ndei or an authorized co-owner can unlock Owner Oversight.");
       }
     } catch (err) {
-      setTerminalError(err instanceof Error ? err.message : "Owner verification cancelled.");
+      setTerminalError(formatFirebaseAuthError(err, "Owner verification cancelled."));
     } finally {
       setTerminalBusy(false);
     }
