@@ -103,21 +103,43 @@ def _load_store_from_disk() -> dict[str, Any]:
         return _default_state()
 
 
+_last_loaded_mtime_ns: int = 0
+
+
+def _current_store_mtime_ns() -> int:
+    try:
+        return STORE_FILE.stat().st_mtime_ns
+    except FileNotFoundError:
+        return 0
+
+
 _store_state: dict[str, Any] = _load_store_from_disk()
+_last_loaded_mtime_ns = _current_store_mtime_ns()
+
+
+def _reload_if_disk_newer() -> None:
+    global _store_state, _last_loaded_mtime_ns
+    disk_mtime = _current_store_mtime_ns()
+    if disk_mtime > _last_loaded_mtime_ns:
+        _store_state = _load_store_from_disk()
+        _last_loaded_mtime_ns = disk_mtime
 
 
 def _save_store_to_disk() -> None:
+    global _last_loaded_mtime_ns
     try:
         STORE_DIR.mkdir(parents=True, exist_ok=True)
         tmp_file = STORE_DIR / "pos-store.tmp.json"
         tmp_file.write_text(json.dumps(_store_state), encoding="utf-8")
         os.replace(tmp_file, STORE_FILE)
+        _last_loaded_mtime_ns = _current_store_mtime_ns()
     except Exception as exc:
         print(f"Failed to persist POS store: {exc}")
 
 
 def get_store_state() -> dict[str, Any]:
     with _store_lock:
+        _reload_if_disk_newer()
         return _store_state
 
 
@@ -127,6 +149,7 @@ def find_staff_directory_member(login_identifier: str) -> dict[str, Any] | None:
         return None
     email_candidate = clean if "@" in clean else f"{clean}@staff.ndeimobile.local"
     with _store_lock:
+        _reload_if_disk_newer()
         for member in _store_state["staffDirectory"]:
             if not isinstance(member, dict):
                 continue
