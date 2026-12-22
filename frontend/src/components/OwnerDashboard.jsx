@@ -108,6 +108,7 @@ const OwnerDashboard = ({
   const [copiedCreds, setCopiedCreds] = useState(false);
   const [editingPasswordFor, setEditingPasswordFor] = useState(null);
   const [resetPasswordInput, setResetPasswordInput] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [locName, setLocName] = useState("");
   const [locTown, setLocTown] = useState("");
   const [locAddress, setLocAddress] = useState("");
@@ -313,7 +314,7 @@ const OwnerDashboard = ({
       setBusy(false);
     }
   };
-  const generateStaffPassword = () => {
+  const buildRandomPassword = () => {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#";
     const randomValues = new Uint32Array(10);
     window.crypto.getRandomValues(randomValues);
@@ -321,8 +322,15 @@ const OwnerDashboard = ({
     for (let i = 0; i < randomValues.length; i++) {
       generated += chars[randomValues[i] % chars.length];
     }
-    setStaffPassword(generated);
+    return generated;
+  };
+  const generateStaffPassword = () => {
+    setStaffPassword(buildRandomPassword());
     setShowStaffPassword(true);
+  };
+  const generateResetPassword = () => {
+    setResetPasswordInput(buildRandomPassword());
+    setShowResetPassword(true);
   };
   const handleAddStaff = async (e) => {
     e.preventDefault();
@@ -405,16 +413,29 @@ const OwnerDashboard = ({
     if (!editingPasswordFor) return;
     setBusy(true);
     try {
+      const target = editingPasswordFor;
+      const newPassword = resetPasswordInput;
       const mode = await updateOrUpgradeStaffPassword({
-        member: editingPasswordFor,
-        newPassword: resetPasswordInput
+        member: target,
+        newPassword
       });
+      setCreatedCredentialBanner({
+        fullName: target.fullName,
+        username: target.username || target.email,
+        password: newPassword,
+        role: target.role,
+        branchName: locationsMap[target.locationId]?.name || target.locationId,
+        mode,
+        isReset: true
+      });
+      setCopiedCreds(false);
       showToast(
         "ok",
-        mode === "password" ? `Upgraded ${editingPasswordFor.fullName} to Direct Standalone Login.` : `Updated Shop Terminal password for ${editingPasswordFor.fullName}.`
+        mode === "password" ? `Upgraded ${target.fullName} to Direct Standalone Login.` : `Updated password for ${target.fullName}. Copy the new password from the banner above.`
       );
       setEditingPasswordFor(null);
       setResetPasswordInput("");
+      setShowResetPassword(false);
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "Failed to update password.");
     } finally {
@@ -918,7 +939,7 @@ const OwnerDashboard = ({
                   <div className="flex items-center gap-2">
                     <KeyRound className="w-4 h-4 text-emerald-800" />
                     <span className="text-xs font-semibold text-emerald-950">
-                      Login Credentials Created for {createdCredentialBanner.fullName}
+                      {createdCredentialBanner.isReset ? `New Password Issued for ${createdCredentialBanner.fullName}` : `Login Credentials Created for ${createdCredentialBanner.fullName}`}
                     </span>
                   </div>
                   <button
@@ -944,7 +965,7 @@ const OwnerDashboard = ({
                   </div>
                 </div>
                 <p className="text-[11px] text-emerald-900 leading-relaxed">
-                  Direct login is active — {createdCredentialBanner.fullName} can sign in immediately with this username and password with zero extra verification.
+                  One-time view — copy or share these details now. For security, saved passwords are protected with one-way hashing and cannot be viewed again after closing this card.
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] text-emerald-900 capitalize">
@@ -1096,6 +1117,14 @@ Password: ${createdCredentialBanner.password}`;
               </button>
             </form>
 
+            <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 flex items-start gap-2.5 text-[11px] text-neutral-600 leading-relaxed">
+              <KeyRound className="w-3.5 h-3.5 text-[#0F766E] mt-0.5 shrink-0" />
+              <span>
+                Saved staff passwords are protected with one-way hashing and cannot be viewed once saved. If a staff member forgets theirs, click{" "}
+                <strong className="font-semibold text-[#111315]">Reset Password</strong> to issue and copy a new password right away.
+              </span>
+            </div>
+
             <div className="divide-y divide-neutral-100 border-t border-neutral-100">
               {staffDirectory.map((member) => {
     const isPrimaryOwner = member.email === "ndurumwangi254@gmail.com";
@@ -1170,22 +1199,44 @@ Password: ${createdCredentialBanner.password}`;
                   </span>
                   <button
     type="button"
-    onClick={() => setEditingPasswordFor(null)}
+    onClick={() => {
+      setEditingPasswordFor(null);
+      setResetPasswordInput("");
+      setShowResetPassword(false);
+    }}
     className="text-[11px] text-neutral-600 hover:underline"
   >
                     Cancel
                   </button>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input
-    type="text"
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <input
+    type={showResetPassword ? "text" : "password"}
     required
     minLength={6}
     value={resetPasswordInput}
     onChange={(e) => setResetPasswordInput(e.target.value)}
     placeholder="New password (min 6 chars)"
-    className="flex-1 px-3 py-2 text-xs font-mono bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+    className="w-full pl-3 pr-8 py-2 text-xs font-mono bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
   />
+                    <button
+    type="button"
+    onClick={() => setShowResetPassword((s) => !s)}
+    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
+    aria-label={showResetPassword ? "Hide new password" : "Show new password"}
+  >
+                      {showResetPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                  <button
+    type="button"
+    onClick={generateResetPassword}
+    className="inline-flex items-center gap-1 px-2.5 py-2 text-[11px] font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-100 whitespace-nowrap"
+  >
+                    <RefreshCw className="w-3 h-3" />
+                    Generate
+                  </button>
                   <button
     type="submit"
     disabled={busy}
