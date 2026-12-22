@@ -31,7 +31,13 @@ ROOT_DIR = SEED_DIR.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.pos_store import STORE_DIR, STORE_FILE, now_ts  # noqa: E402
+from backend.db import is_postgres_configured  # noqa: E402
+from backend.pos_store import (  # noqa: E402
+    STORE_FILE,
+    get_store_state,
+    now_ts,
+    replace_store_state,
+)
 
 
 def hash_password_scrypt(password: str) -> str:
@@ -621,39 +627,33 @@ def seed_localhost_store(reset: bool = False, staff_password: str = "password123
 
     fresh = build_seed_state(staff_password)
 
-    if reset or not STORE_FILE.exists():
+    if reset:
         final_state = fresh
     else:
-        try:
-            current = json.loads(STORE_FILE.read_text(encoding="utf-8"))
-            if not isinstance(current, dict):
-                current = {}
-        except Exception:
-            current = {}
+        current = get_store_state()
+        if not current.get("syncedAt") and not current.get("locations"):
+            final_state = fresh
+        else:
+            final_state = {
+                "syncedAt": max(int(current.get("syncedAt") or 0), int(fresh["syncedAt"])),
+                "locations": _merge_by_id(current.get("locations") or [], fresh["locations"]),
+                "products": _merge_by_id(current.get("products") or [], fresh["products"]),
+                "inventory": _merge_by_id(current.get("inventory") or [], fresh["inventory"]),
+                "sales": _merge_by_id(current.get("sales") or [], fresh["sales"]),
+                "repairs": _merge_by_id(current.get("repairs") or [], fresh["repairs"]),
+                "movements": _merge_by_id(current.get("movements") or [], fresh["movements"]),
+                "staffRoster": _merge_by_id(current.get("staffRoster") or [], fresh["staffRoster"], key="uid"),
+                "staffDirectory": _merge_by_id(current.get("staffDirectory") or [], fresh["staffDirectory"], key="email"),
+                "pendingSync": current.get("pendingSync") or [],
+                "mpesaTransactions": _merge_by_id(current.get("mpesaTransactions") or [], fresh["mpesaTransactions"]),
+            }
 
-        final_state = {
-            "syncedAt": max(int(current.get("syncedAt") or 0), int(fresh["syncedAt"])),
-            "locations": _merge_by_id(current.get("locations") or [], fresh["locations"]),
-            "products": _merge_by_id(current.get("products") or [], fresh["products"]),
-            "inventory": _merge_by_id(current.get("inventory") or [], fresh["inventory"]),
-            "sales": _merge_by_id(current.get("sales") or [], fresh["sales"]),
-            "repairs": _merge_by_id(current.get("repairs") or [], fresh["repairs"]),
-            "movements": _merge_by_id(current.get("movements") or [], fresh["movements"]),
-            "staffRoster": _merge_by_id(current.get("staffRoster") or [], fresh["staffRoster"], key="uid"),
-            "staffDirectory": _merge_by_id(current.get("staffDirectory") or [], fresh["staffDirectory"], key="email"),
-            "pendingSync": current.get("pendingSync") or [],
-            "mpesaTransactions": _merge_by_id(current.get("mpesaTransactions") or [], fresh["mpesaTransactions"]),
-        }
-
-    STORE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp_file = STORE_DIR / "pos-store.tmp.json"
-    tmp_file.write_text(json.dumps(final_state, indent=2), encoding="utf-8")
-    os.replace(tmp_file, STORE_FILE)
-    return final_state
+    return replace_store_state(final_state)
 
 
 def print_summary(state: dict[str, Any], password_hint: str | None = None) -> None:
-    print(f"Store file: {STORE_FILE}")
+    target = "PostgreSQL (DATABASE_URL)" if is_postgres_configured() else str(STORE_FILE)
+    print(f"Store target: {target}")
     print(f"  Locations:          {len(state.get('locations', []))}")
     print(f"  Products:           {len(state.get('products', []))}")
     print(f"  Inventory records:  {len(state.get('inventory', []))}")
@@ -675,12 +675,12 @@ def print_summary(state: dict[str, Any], password_hint: str | None = None) -> No
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Seed .data/pos-store.json for localhost Ndei Mobile POS testing."
+        description="Seed PostgreSQL (when DATABASE_URL is set) or .data/pos-store.json for Ndei Mobile POS testing."
     )
     parser.add_argument(
         "--reset",
         action="store_true",
-        help="Reset .data/pos-store.json completely before seeding.",
+        help="Reset existing store data completely before seeding.",
     )
     parser.add_argument(
         "--summary",
@@ -695,15 +695,15 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.summary:
-        if not STORE_FILE.exists():
+        if not is_postgres_configured() and not STORE_FILE.exists():
             print(f"No local store found at {STORE_FILE}. Run `python3 seed/seed.py` first.")
             return 1
-        data = json.loads(STORE_FILE.read_text(encoding="utf-8"))
+        data = get_store_state()
         print_summary(data)
         return 0
 
     state = seed_localhost_store(reset=args.reset, staff_password=args.password)
-    print("Localhost POS store seeded successfully.")
+    print("POS store seeded successfully.")
     print_summary(state, password_hint=args.password)
     return 0
 

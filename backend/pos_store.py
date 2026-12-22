@@ -6,13 +6,22 @@ import random
 import secrets
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+from backend.db import (
+    get_connection,
+    is_postgres_configured,
+    load_full_state_from_pg,
+    save_full_state_to_pg,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BACKEND_DIR.parent
 STORE_DIR = ROOT_DIR / ".data"
 STORE_FILE = STORE_DIR / "pos-store.json"
+_PG_LOCK_ID = 78420911
 
 _store_lock = threading.RLock()
 
@@ -137,10 +146,45 @@ def _save_store_to_disk() -> None:
         print(f"Failed to persist POS store: {exc}")
 
 
-def get_store_state() -> dict[str, Any]:
+@contextmanager
+def _store_session(write: bool = False) -> Iterator[dict[str, Any]]:
+    global _store_state
     with _store_lock:
-        _reload_if_disk_newer()
+        if is_postgres_configured():
+            with get_connection() as conn:
+                if write:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT pg_advisory_xact_lock(%s)", (_PG_LOCK_ID,))
+                state = load_full_state_from_pg(conn, _default_state())
+                yield state
+                if write:
+                    save_full_state_to_pg(conn, state)
+                _store_state = state
+        else:
+            _reload_if_disk_newer()
+            yield _store_state
+            if write:
+                _save_store_to_disk()
+
+
+def replace_store_state(new_state: dict[str, Any]) -> dict[str, Any]:
+    global _store_state
+    with _store_lock:
+        if is_postgres_configured():
+            with get_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT pg_advisory_xact_lock(%s)", (_PG_LOCK_ID,))
+                save_full_state_to_pg(conn, new_state)
+                _store_state = new_state
+        else:
+            _store_state = new_state
+            _save_store_to_disk()
         return _store_state
+
+
+def get_store_state() -> dict[str, Any]:
+    with _store_session(write=False) as state:
+        return state
 
 
 def find_staff_directory_member(login_identifier: str) -> dict[str, Any] | None:
@@ -148,9 +192,8 @@ def find_staff_directory_member(login_identifier: str) -> dict[str, Any] | None:
     if not clean:
         return None
     email_candidate = clean if "@" in clean else f"{clean}@staff.ndeimobile.local"
-    with _store_lock:
-        _reload_if_disk_newer()
-        for member in _store_state["staffDirectory"]:
+    with _store_session(write=False) as state:
+        for member in state["staffDirectory"]:
             if not isinstance(member, dict):
                 continue
             m_email = str(member.get("email", "")).lower()
@@ -161,27 +204,26 @@ def find_staff_directory_member(login_identifier: str) -> dict[str, Any] | None:
 
 
 def apply_owner_snapshot(snapshot: dict[str, Any]) -> None:
-    with _store_lock:
+    with _store_session(write=True) as state:
         if isinstance(snapshot.get("staffDirectory"), list):
-            _store_state["staffDirectory"] = snapshot["staffDirectory"]
+            state["staffDirectory"] = snapshot["staffDirectory"]
         if isinstance(snapshot.get("staffRoster"), list):
-            _store_state["staffRoster"] = snapshot["staffRoster"]
+            state["staffRoster"] = snapshot["staffRoster"]
         if isinstance(snapshot.get("locations"), list):
-            _store_state["locations"] = snapshot["locations"]
+            state["locations"] = snapshot["locations"]
         if isinstance(snapshot.get("products"), list):
-            _store_state["products"] = snapshot["products"]
+            state["products"] = snapshot["products"]
         # Only overwrite live operational tables when there are no un-reconciled staff mutations waiting
-        if len(_store_state["pendingSync"]) == 0:
+        if len(state["pendingSync"]) == 0:
             if isinstance(snapshot.get("inventory"), list):
-                _store_state["inventory"] = snapshot["inventory"]
+                state["inventory"] = snapshot["inventory"]
             if isinstance(snapshot.get("sales"), list):
-                _store_state["sales"] = snapshot["sales"]
+                state["sales"] = snapshot["sales"]
             if isinstance(snapshot.get("repairs"), list):
-                _store_state["repairs"] = snapshot["repairs"]
+                state["repairs"] = snapshot["repairs"]
             if isinstance(snapshot.get("movements"), list):
-                _store_state["movements"] = snapshot["movements"]
-        _store_state["syncedAt"] = int(time.time() * 1000)
-        _save_store_to_disk()
+                state["movements"] = snapshot["movements"]
+        state["syncedAt"] = int(time.time() * 1000)
 
 
 def upsert_staff_in_store(
@@ -192,22 +234,21 @@ def upsert_staff_in_store(
     active: bool | None = None,
     password_hash: str | None = None,
 ) -> None:
-    with _store_lock:
+    with _store_session(write=True) as state:
         if action == "remove" and email:
             email_lower = email.strip().lower()
             existing = next(
-                (m for m in _store_state["staffDirectory"] if str(m.get("email", "")).lower() == email_lower),
+                (m for m in state["staffDirectory"] if str(m.get("email", "")).lower() == email_lower),
                 None,
             )
-            _store_state["staffDirectory"] = [
-                m for m in _store_state["staffDirectory"] if str(m.get("email", "")).lower() != email_lower
+            state["staffDirectory"] = [
+                m for m in state["staffDirectory"] if str(m.get("email", "")).lower() != email_lower
             ]
             if existing and existing.get("uid"):
                 ex_uid = existing["uid"]
-                _store_state["staffRoster"] = [
-                    r for r in _store_state["staffRoster"] if r.get("uid") != ex_uid
+                state["staffRoster"] = [
+                    r for r in state["staffRoster"] if r.get("uid") != ex_uid
                 ]
-            _save_store_to_disk()
             return
 
         if action == "toggle_active" and email and isinstance(active, bool):
@@ -215,26 +256,25 @@ def upsert_staff_in_store(
             ts = now_ts()
             updated_dir = []
             matched_uid = None
-            for m in _store_state["staffDirectory"]:
+            for m in state["staffDirectory"]:
                 if str(m.get("email", "")).lower() == email_lower:
                     copy_m = {**m, "active": active, "updatedAt": ts}
                     matched_uid = copy_m.get("uid")
                     updated_dir.append(copy_m)
                 else:
                     updated_dir.append(m)
-            _store_state["staffDirectory"] = updated_dir
+            state["staffDirectory"] = updated_dir
             if matched_uid:
-                _store_state["staffRoster"] = [
+                state["staffRoster"] = [
                     {**r, "active": active, "updatedAt": ts} if r.get("uid") == matched_uid else r
-                    for r in _store_state["staffRoster"]
+                    for r in state["staffRoster"]
                 ]
-            _save_store_to_disk()
             return
 
         if action == "update_password" and email and password_hash:
             email_lower = email.strip().lower()
             ts = now_ts()
-            _store_state["staffDirectory"] = [
+            state["staffDirectory"] = [
                 {
                     **m,
                     "authMethod": "terminal_password",
@@ -243,9 +283,8 @@ def upsert_staff_in_store(
                 }
                 if str(m.get("email", "")).lower() == email_lower
                 else m
-                for m in _store_state["staffDirectory"]
+                for m in state["staffDirectory"]
             ]
-            _save_store_to_disk()
             return
 
         if isinstance(directory_entry, dict):
@@ -253,44 +292,42 @@ def upsert_staff_in_store(
             idx = next(
                 (
                     i
-                    for i, m in enumerate(_store_state["staffDirectory"])
+                    for i, m in enumerate(state["staffDirectory"])
                     if str(m.get("email", "")).lower() == email_lower
                 ),
                 -1,
             )
             if idx >= 0:
-                _store_state["staffDirectory"][idx] = {
-                    **_store_state["staffDirectory"][idx],
+                state["staffDirectory"][idx] = {
+                    **state["staffDirectory"][idx],
                     **directory_entry,
                 }
             else:
-                _store_state["staffDirectory"].append(directory_entry)
+                state["staffDirectory"].append(directory_entry)
 
         if isinstance(roster_member, dict):
             r_uid = roster_member.get("uid")
             r_idx = next(
-                (i for i, r in enumerate(_store_state["staffRoster"]) if r.get("uid") == r_uid),
+                (i for i, r in enumerate(state["staffRoster"]) if r.get("uid") == r_uid),
                 -1,
             )
             if r_idx >= 0:
-                _store_state["staffRoster"][r_idx] = {
-                    **_store_state["staffRoster"][r_idx],
+                state["staffRoster"][r_idx] = {
+                    **state["staffRoster"][r_idx],
                     **roster_member,
                 }
             else:
-                _store_state["staffRoster"].append(roster_member)
+                state["staffRoster"].append(roster_member)
 
-        _store_state["syncedAt"] = max(int(_store_state["syncedAt"]), int(time.time() * 1000))
-        _save_store_to_disk()
+        state["syncedAt"] = max(int(state["syncedAt"]), int(time.time() * 1000))
 
 
 def acknowledge_pending_sync(sync_ids: list[str]) -> None:
     id_set = set(sync_ids)
-    with _store_lock:
-        _store_state["pendingSync"] = [
-            op for op in _store_state["pendingSync"] if op.get("syncId") not in id_set
+    with _store_session(write=True) as state:
+        state["pendingSync"] = [
+            op for op in state["pendingSync"] if op.get("syncId") not in id_set
         ]
-        _save_store_to_disk()
 
 
 def create_sale_in_store(
@@ -307,14 +344,14 @@ def create_sale_in_store(
     change_due: float | None = None,
     payment_status: str = "paid",
 ) -> dict[str, Any]:
-    with _store_lock:
-        loc_exists = any(l.get("id") == location_id for l in _store_state["locations"])
+    with _store_session(write=True) as state:
+        loc_exists = any(l.get("id") == location_id for l in state["locations"])
         if not loc_exists:
             raise ValueError("Selected branch location not found.")
         if not isinstance(items, list) or len(items) == 0 or len(items) > 50:
             raise ValueError("Order must contain between 1 and 50 items.")
 
-        inv_by_id = {i.get("id"): i for i in _store_state["inventory"]}
+        inv_by_id = {i.get("id"): i for i in state["inventory"]}
         aggregated_req: dict[str, dict[str, Any]] = {}
 
         for line in items:
@@ -427,9 +464,9 @@ def create_sale_in_store(
         else:
             sale["paidAt"] = None
 
-        _store_state["sales"] = [sale, *_store_state["sales"]]
-        _store_state["movements"] = [*new_movements, *_store_state["movements"]]
-        _store_state["pendingSync"].append(
+        state["sales"] = [sale, *state["sales"]]
+        state["movements"] = [*new_movements, *state["movements"]]
+        state["pendingSync"].append(
             {
                 "syncId": make_server_id("sync"),
                 "kind": "dispense_sale",
@@ -438,7 +475,6 @@ def create_sale_in_store(
                 "movements": new_movements,
             }
         )
-        _save_store_to_disk()
         return sale
 
 
@@ -451,8 +487,8 @@ def settle_sale_in_store(
     settled_by_uid: str = "",
     settled_by_name: str = "",
 ) -> None:
-    with _store_lock:
-        sale = next((s for s in _store_state["sales"] if s.get("id") == sale_id), None)
+    with _store_session(write=True) as state:
+        sale = next((s for s in state["sales"] if s.get("id") == sale_id), None)
         if not sale:
             raise ValueError("Sale order not found.")
         if sale.get("orderStatus") == "cancelled":
@@ -479,7 +515,7 @@ def settle_sale_in_store(
         sale["paidAt"] = ts
         sale["updatedAt"] = ts
 
-        _store_state["pendingSync"].append(
+        state["pendingSync"].append(
             {
                 "syncId": make_server_id("sync"),
                 "kind": "settle_sale",
@@ -492,7 +528,6 @@ def settle_sale_in_store(
                 "settledByName": settled_by_name,
             }
         )
-        _save_store_to_disk()
 
 
 def cancel_sale_in_store(
@@ -505,15 +540,15 @@ def cancel_sale_in_store(
     if len(reason) < 3:
         raise ValueError("Please provide a clear cancellation reason (at least 3 characters).")
 
-    with _store_lock:
-        sale = next((s for s in _store_state["sales"] if s.get("id") == sale_id), None)
+    with _store_session(write=True) as state:
+        sale = next((s for s in state["sales"] if s.get("id") == sale_id), None)
         if not sale:
             raise ValueError("Sale order does not exist.")
         if sale.get("orderStatus") == "cancelled":
             raise ValueError("This order has already been cancelled.")
 
         ts = now_ts()
-        inv_by_id = {i.get("id"): i for i in _store_state["inventory"]}
+        inv_by_id = {i.get("id"): i for i in state["inventory"]}
         inventory_updates: list[dict[str, Any]] = []
         new_movements: list[dict[str, Any]] = []
 
@@ -563,8 +598,8 @@ def cancel_sale_in_store(
         sale["cancelledAt"] = ts
         sale["updatedAt"] = ts
 
-        _store_state["movements"] = [*new_movements, *_store_state["movements"]]
-        _store_state["pendingSync"].append(
+        state["movements"] = [*new_movements, *state["movements"]]
+        state["pendingSync"].append(
             {
                 "syncId": make_server_id("sync"),
                 "kind": "cancel_sale",
@@ -576,7 +611,6 @@ def cancel_sale_in_store(
                 "movements": new_movements,
             }
         )
-        _save_store_to_disk()
 
 
 def create_repair_in_store(
@@ -592,8 +626,8 @@ def create_repair_in_store(
     assigned_technician_name: str,
     created_by_uid: str,
 ) -> dict[str, Any]:
-    with _store_lock:
-        loc_exists = any(l.get("id") == location_id for l in _store_state["locations"])
+    with _store_session(write=True) as state:
+        loc_exists = any(l.get("id") == location_id for l in state["locations"])
         if not loc_exists:
             raise ValueError("Selected branch location not found.")
 
@@ -625,15 +659,14 @@ def create_repair_in_store(
             "updatedAt": ts,
         }
 
-        _store_state["repairs"] = [repair, *_store_state["repairs"]]
-        _store_state["pendingSync"].append(
+        state["repairs"] = [repair, *state["repairs"]]
+        state["pendingSync"].append(
             {
                 "syncId": make_server_id("sync"),
                 "kind": "create_repair",
                 "repair": repair,
             }
         )
-        _save_store_to_disk()
         return repair
 
 
@@ -643,8 +676,8 @@ def update_repair_in_store(
     actor_role: str,
     updates: dict[str, Any],
 ) -> None:
-    with _store_lock:
-        repair = next((r for r in _store_state["repairs"] if r.get("id") == repair_id), None)
+    with _store_session(write=True) as state:
+        repair = next((r for r in state["repairs"] if r.get("id") == repair_id), None)
         if not repair:
             raise ValueError("Repair ticket not found.")
         if actor_role != "owner" and repair.get("status") == "cancelled":
@@ -677,7 +710,7 @@ def update_repair_in_store(
         repair.update(clean_updates)
         repair["updatedAt"] = now_ts()
 
-        _store_state["pendingSync"].append(
+        state["pendingSync"].append(
             {
                 "syncId": make_server_id("sync"),
                 "kind": "update_repair",
@@ -685,7 +718,6 @@ def update_repair_in_store(
                 "updates": clean_updates,
             }
         )
-        _save_store_to_disk()
 
 
 def consume_repair_part_in_store(
@@ -700,9 +732,9 @@ def consume_repair_part_in_store(
     if qty <= 0:
         raise ValueError("Quantity must be greater than zero.")
 
-    with _store_lock:
-        repair = next((r for r in _store_state["repairs"] if r.get("id") == repair_id), None)
-        inv = next((i for i in _store_state["inventory"] if i.get("id") == inventory_id), None)
+    with _store_session(write=True) as state:
+        repair = next((r for r in state["repairs"] if r.get("id") == repair_id), None)
+        inv = next((i for i in state["inventory"] if i.get("id") == inventory_id), None)
         if not repair or not inv:
             raise ValueError("Repair ticket or inventory item not found.")
 
@@ -754,8 +786,8 @@ def consume_repair_part_in_store(
             "performedByName": staff_name,
             "createdAt": ts,
         }
-        _store_state["movements"] = [movement, *_store_state["movements"]]
-        _store_state["pendingSync"].append(
+        state["movements"] = [movement, *state["movements"]]
+        state["pendingSync"].append(
             {
                 "syncId": make_server_id("sync"),
                 "kind": "consume_repair_part",
@@ -768,21 +800,19 @@ def consume_repair_part_in_store(
                 "movement": movement,
             }
         )
-        _save_store_to_disk()
 
 
 def create_mpesa_transaction_in_store(tx: dict[str, Any]) -> None:
-    with _store_lock:
-        _store_state["mpesaTransactions"] = [tx, *_store_state["mpesaTransactions"]][:200]
-        _save_store_to_disk()
+    with _store_session(write=True) as state:
+        state["mpesaTransactions"] = [tx, *state["mpesaTransactions"]][:200]
 
 
 def find_mpesa_transaction_by_checkout_id(checkout_request_id: str) -> dict[str, Any] | None:
-    with _store_lock:
+    with _store_session(write=False) as state:
         return next(
             (
                 t
-                for t in _store_state["mpesaTransactions"]
+                for t in state["mpesaTransactions"]
                 if t.get("checkoutRequestId") == checkout_request_id
             ),
             None,
@@ -793,8 +823,15 @@ def update_mpesa_transaction_in_store(
     checkout_request_id: str,
     updates: dict[str, Any],
 ) -> dict[str, Any] | None:
-    with _store_lock:
-        tx = find_mpesa_transaction_by_checkout_id(checkout_request_id)
+    with _store_session(write=True) as state:
+        tx = next(
+            (
+                t
+                for t in state["mpesaTransactions"]
+                if t.get("checkoutRequestId") == checkout_request_id
+            ),
+            None,
+        )
         if not tx:
             return None
         for key, value in updates.items():
@@ -802,10 +839,9 @@ def update_mpesa_transaction_in_store(
                 continue
             tx[key] = value
         tx["updatedAt"] = int(time.time() * 1000)
-        _save_store_to_disk()
         return tx
 
 
 def list_recent_mpesa_transactions(limit: int = 30) -> list[dict[str, Any]]:
-    with _store_lock:
-        return list(_store_state["mpesaTransactions"][:limit])
+    with _store_session(write=False) as state:
+        return list(state["mpesaTransactions"][:limit])

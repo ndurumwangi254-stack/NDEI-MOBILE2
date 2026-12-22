@@ -33,6 +33,7 @@ if str(ROOT_DIR) not in sys.path:
 from flask import Flask, Response, g, jsonify, make_response, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from backend.db import DatabaseError
 from backend.firebase_auth import verify_firebase_id_token
 from backend.mpesa_daraja import (
     build_callback_url,
@@ -502,6 +503,11 @@ def require_pos_operator_auth(fn: Callable[..., Any]) -> Callable[..., Any]:
 @app.errorhandler(RequestEntityTooLarge)
 def handle_payload_too_large(_exc: RequestEntityTooLarge) -> tuple[Response, int]:
     return jsonify({"error": "Payload too large."}), 413
+
+
+@app.errorhandler(DatabaseError)
+def handle_database_error(exc: DatabaseError) -> tuple[Response, int]:
+    return jsonify({"error": str(exc)}), 503
 
 
 @app.after_request
