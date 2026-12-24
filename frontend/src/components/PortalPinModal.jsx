@@ -9,12 +9,15 @@ const PortalPinModal = ({ open, onClose, onUnlocked }) => {
   const [error, setError] = useState(null);
   const inputRef = useRef(null);
 
+  const verifyingRef = useRef(false);
+
   useEffect(() => {
     if (!open) {
       setPin("");
       setShowPin(false);
       setError(null);
       setBusy(false);
+      verifyingRef.current = false;
       return;
     }
     const timer = window.setTimeout(() => {
@@ -32,13 +35,12 @@ const PortalPinModal = ({ open, onClose, onUnlocked }) => {
 
   if (!open) return null;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const cleaned = pin.trim();
-    if (!/^\d{4}$/.test(cleaned)) {
-      setError("Enter a 4-digit PIN.");
+  const verifyPin = async (candidate) => {
+    const cleaned = candidate.trim();
+    if (!/^\d{4}$/.test(cleaned) || verifyingRef.current) {
       return;
     }
+    verifyingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -48,15 +50,27 @@ const PortalPinModal = ({ open, onClose, onUnlocked }) => {
         onUnlocked(result.unlockToken || null);
       } else {
         setError("Incorrect 4-digit PIN. Please try again.");
+        setPin("");
+        window.setTimeout(() => inputRef.current?.focus(), 0);
       }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Incorrect 4-digit PIN. Please try again."
       );
       setPin("");
-      inputRef.current?.focus();
+      window.setTimeout(() => inputRef.current?.focus(), 0);
     } finally {
+      verifyingRef.current = false;
       setBusy(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (/^\d{4}$/.test(pin.trim())) {
+      void verifyPin(pin);
+    } else {
+      setError("Enter a 4-digit PIN.");
     }
   };
 
@@ -85,7 +99,7 @@ const PortalPinModal = ({ open, onClose, onUnlocked }) => {
                 Unlock Login Portal
               </h2>
               <p className="text-xs text-neutral-500">
-                Enter the 4-digit PIN to access Owner &amp; Staff Sign In.
+                Enter the 4-digit PIN to automatically open Owner &amp; Staff Sign In.
               </p>
             </div>
           </div>
@@ -122,14 +136,18 @@ const PortalPinModal = ({ open, onClose, onUnlocked }) => {
                 pattern="\d{4}"
                 maxLength={4}
                 autoComplete="off"
+                disabled={busy}
                 value={pin}
                 onChange={(e) => {
                   const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 4);
                   setPin(digitsOnly);
                   if (error) setError(null);
+                  if (digitsOnly.length === 4) {
+                    void verifyPin(digitsOnly);
+                  }
                 }}
                 placeholder="••••"
-                className="w-full pl-3.5 pr-10 py-3 text-center font-mono text-xl tracking-[0.55em] border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+                className="w-full pl-3.5 pr-10 py-3 text-center font-mono text-xl tracking-[0.55em] border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E] disabled:bg-neutral-50 disabled:opacity-70"
               />
               <button
                 type="button"
@@ -140,24 +158,20 @@ const PortalPinModal = ({ open, onClose, onUnlocked }) => {
                 {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            {busy && (
+              <p className="mt-2 text-xs text-[#0F766E] text-center font-medium">
+                Checking PIN...
+              </p>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 px-4 rounded-lg border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={busy || pin.length !== 4}
-              className="flex-1 py-2.5 px-4 rounded-lg bg-[#0F766E] text-white text-sm font-medium hover:bg-[#0D625B] disabled:opacity-50 transition-colors"
-            >
-              {busy ? "Checking..." : "Unlock"}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full py-2.5 px-4 rounded-lg border border-neutral-200 text-sm font-medium text-neutral-700 hover:bg-neutral-50 transition-colors"
+          >
+            Cancel
+          </button>
         </form>
 
         <p className="text-[11px] text-neutral-500 leading-relaxed text-center">
