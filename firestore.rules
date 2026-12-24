@@ -543,7 +543,7 @@ service cloud.firestore {
         && isValidId(repairId)
         && isValidRepairTicket(incoming())
         && incoming().id == repairId
-        && incoming().createdByUid == request.auth.uid
+        && (isOwner() || incoming().createdByUid == request.auth.uid)
         && existsAfter(/databases/$(database)/documents/locations/$(incoming().locationId))
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;

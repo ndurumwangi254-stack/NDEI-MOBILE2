@@ -154,26 +154,26 @@ const TechnicianDashboard = ({
       {
     /* Bench KPI Strip */
   }
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Assigned to Me</p>
-          <p className="font-mono text-2xl font-bold text-[#111315] tabular-nums">{myCount}</p>
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#111315] tabular-nums">{myCount}</p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Unassigned Queue</p>
-          <p className="font-mono text-2xl font-bold text-amber-700 tabular-nums">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-amber-700 tabular-nums">
             {unassignedCount}
           </p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Active Bench Work</p>
-          <p className="font-mono text-2xl font-bold text-[#111315] tabular-nums">
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#111315] tabular-nums">
             {inProgressCount}
           </p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Ready for Pickup</p>
-          <p className="font-mono text-2xl font-bold text-[#0F766E] tabular-nums">{readyCount}</p>
+          <p className="font-mono text-xl sm:text-2xl font-bold text-[#0F766E] tabular-nums">{readyCount}</p>
         </div>
       </div>
 
@@ -186,8 +186,8 @@ const TechnicianDashboard = ({
       {
     /* Filter Toolbar */
   }
-      <div className="bg-white border border-neutral-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg">
+      <div className="bg-white border border-neutral-200 rounded-xl p-3 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg max-w-full">
           {[
     { id: "all", label: "All Bench Jobs" },
     { id: "mine", label: "My Assigned" },
@@ -197,7 +197,7 @@ const TechnicianDashboard = ({
     key={tab.id}
     type="button"
     onClick={() => setFilterMode(tab.id)}
-    className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors ${filterMode === tab.id ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors ${filterMode === tab.id ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
               {tab.label}
             </button>)}
@@ -296,15 +296,15 @@ const TechnicianDashboard = ({
                 Choose any job on the left to update diagnostics, log parts used, or advance status.
               </p>
             </div> : <form onSubmit={handleSaveDiagnosis} className="space-y-4">
-              <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3">
-                <div>
+              <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 border-b border-neutral-100 pb-3">
+                <div className="min-w-0">
                   <p className="font-mono text-xs font-semibold text-[#0F766E]">
                     {activeRepair.ticketNumber}
                   </p>
-                  <h3 className="font-display text-base font-bold text-[#111315]">
+                  <h3 className="font-display text-base font-bold text-[#111315] break-words">
                     {activeRepair.deviceBrand} {activeRepair.deviceModel}
                   </h3>
-                  <p className="text-xs text-neutral-500">
+                  <p className="text-xs text-neutral-500 break-words">
                     Client: {activeRepair.customerName} · {activeRepair.customerPhone}
                   </p>
                 </div>
@@ -378,11 +378,11 @@ const TechnicianDashboard = ({
                 <p className="text-[11px] font-semibold text-neutral-700">
                   Consume Spare Part from Branch Stock
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap sm:flex-nowrap gap-2">
                   <select
     value={partInventoryId}
     onChange={(e) => setPartInventoryId(e.target.value)}
-    className="flex-1 px-2.5 py-2 text-xs bg-white border border-neutral-300 rounded-lg"
+    className="w-full sm:w-auto sm:flex-1 min-w-0 px-2.5 py-2 text-xs bg-white border border-neutral-300 rounded-lg"
   >
                     <option value="">Select spare part / accessory...</option>
                     {branchParts.map((item) => <option key={item.id} value={item.id}>
@@ -394,13 +394,13 @@ const TechnicianDashboard = ({
     min={1}
     value={partQty}
     onChange={(e) => setPartQty(e.target.value)}
-    className="w-14 px-2 py-2 text-xs font-mono border border-neutral-300 rounded-lg text-center"
+    className="w-16 sm:w-14 px-2 py-2 text-xs font-mono border border-neutral-300 rounded-lg text-center"
   />
                   <button
     type="button"
     disabled={busy || !partInventoryId}
     onClick={handleConsumePart}
-    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-neutral-900 rounded-lg hover:bg-neutral-800 disabled:opacity-40"
+    className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-white bg-neutral-900 rounded-lg hover:bg-neutral-800 disabled:opacity-40 whitespace-nowrap"
   >
                     <PackagePlus className="w-3.5 h-3.5" />
                     Use

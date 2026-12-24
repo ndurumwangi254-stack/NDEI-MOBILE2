@@ -606,7 +606,7 @@ function PosApplication() {
               </button>
             </form>
 
-            <div className="border-t border-neutral-100 pt-4 flex items-center justify-between gap-3">
+            <div className="border-t border-neutral-100 pt-4 flex flex-wrap items-center justify-between gap-3">
               <span className="text-[11px] text-neutral-500">
                 Owner Oversight locked for counter security.
               </span>
@@ -637,8 +637,8 @@ function PosApplication() {
     /* Workspace Top Bar */
   }
       <header className="sticky top-0 z-30 bg-white border-b border-neutral-200">
-        <div className="max-w-[1400px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-4 min-w-0">
+        <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-2.5 sm:py-0 min-h-16 sm:h-16 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2 sm:gap-6">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <span className="font-display text-base font-bold tracking-tight text-[#111315] whitespace-nowrap shrink-0">
               Ndei Mobile
             </span>
@@ -665,7 +665,7 @@ function PosApplication() {
                 </button>)}
             </div>}
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full sm:w-auto sm:shrink-0">
             <div className="text-right hidden sm:block">
               <p className="text-xs font-semibold text-[#111315]">
                 {effectiveProfile.displayName}
@@ -682,9 +682,9 @@ function PosApplication() {
       setActiveStaffOperator(null);
       setTerminalLocked(true);
     }}
-    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#0F766E] rounded-lg hover:bg-[#0D625B] whitespace-nowrap"
+    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white bg-[#0F766E] rounded-lg hover:bg-[#0D625B] whitespace-nowrap"
   >
-                <Users className="w-3.5 h-3.5" />
+                <Users className="w-3.5 h-3.5 shrink-0" />
                 Staff Login Screen
               </button>}
 
@@ -697,26 +697,26 @@ function PosApplication() {
       setActiveStaffOperator(null);
       setTerminalLocked(true);
     }}
-    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#111315] rounded-lg hover:bg-neutral-800 whitespace-nowrap"
+    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-white bg-[#111315] rounded-lg hover:bg-neutral-800 whitespace-nowrap"
   >
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-3.5 h-3.5 shrink-0" />
                 Switch Staff
               </button>}
 
             <button
     type="button"
     onClick={() => setView("landing")}
-    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-100 rounded-lg hover:bg-neutral-200 whitespace-nowrap"
+    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-100 rounded-lg hover:bg-neutral-200 whitespace-nowrap"
   >
-              <Store className="w-3.5 h-3.5" />
+              <Store className="w-3.5 h-3.5 shrink-0" />
               Storefront
             </button>
             <button
     type="button"
     onClick={handleSignOut}
-    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-700 border border-neutral-200 rounded-lg hover:bg-neutral-50 whitespace-nowrap"
+    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-neutral-700 border border-neutral-200 rounded-lg hover:bg-neutral-50 whitespace-nowrap"
   >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               Sign Out
             </button>
           </div>
@@ -726,7 +726,7 @@ function PosApplication() {
       {
     /* Mobile Workspace Role Switcher for Owner */
   }
-      {isOwnerSession && <div className="md:hidden bg-white border-b border-neutral-200 px-6 py-2 flex items-center gap-1 overflow-x-auto">
+      {isOwnerSession && <div className="md:hidden bg-white border-b border-neutral-200 px-3 sm:px-6 py-2 flex flex-wrap items-center gap-1.5">
           {[
     { role: "owner", label: "Owner" },
     { role: "attendant", label: "POS Counter" },
@@ -741,7 +741,7 @@ function PosApplication() {
             </button>)}
         </div>}
 
-      <main className="flex-1 max-w-[1400px] w-full mx-auto px-6 py-6">
+      <main className="flex-1 max-w-[1400px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
         {displayedRole === "owner" && <OwnerDashboard
     profile={effectiveProfile}
     locations={locations}

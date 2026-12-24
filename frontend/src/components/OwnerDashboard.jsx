@@ -540,8 +540,8 @@ const OwnerDashboard = ({
       {
     /* Top Toolbar */
   }
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-neutral-200 rounded-xl p-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 bg-white border border-neutral-200 rounded-xl p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg max-w-full">
           {[
     { id: "analytics", label: "Analytics & Oversight" },
     { id: "inventory", label: "Multi-Location Stock" },
@@ -552,21 +552,21 @@ const OwnerDashboard = ({
     key={tab.id}
     type="button"
     onClick={() => setActiveTab(tab.id)}
-    className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${activeTab === tab.id ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md transition-colors whitespace-normal sm:whitespace-nowrap text-left sm:text-center ${activeTab === tab.id ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
               {tab.label}
             </button>)}
         </div>
 
-        <div className="flex items-center gap-3">
-          <label htmlFor="owner-branch-filter" className="text-xs font-medium text-neutral-500">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
+          <label htmlFor="owner-branch-filter" className="text-xs font-medium text-neutral-500 shrink-0">
             Scope:
           </label>
           <select
     id="owner-branch-filter"
     value={branchFilter}
     onChange={(e) => setBranchFilter(e.target.value)}
-    className="px-3 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+    className="w-full sm:w-auto min-w-0 flex-1 sm:flex-initial px-3 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
   >
             <option value="all">All Store Locations</option>
             {locations.map((l) => <option key={l.id} value={l.id}>
@@ -585,45 +585,45 @@ const OwnerDashboard = ({
       {
     /* KPI Strip */
   }
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Paid Revenue</p>
-          <p className="font-mono text-xl font-bold text-[#111315] tabular-nums">
+          <p className="font-mono text-base sm:text-xl font-bold text-[#111315] tabular-nums break-words">
             {formatKES(metrics.totalRevenue)}
           </p>
-          <p className="text-[11px] text-[#0F766E] mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-[#0F766E] mt-1 font-mono tabular-nums break-words">
             Est. Profit {formatKES(metrics.estGrossProfit)} ({metrics.marginPct}%)
           </p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Unpaid Credit</p>
-          <p className="font-mono text-xl font-bold text-amber-700 tabular-nums">
+          <p className="font-mono text-base sm:text-xl font-bold text-amber-700 tabular-nums break-words">
             {formatKES(metrics.unpaidTotal)}
           </p>
           <p className="text-[11px] text-neutral-500 mt-1">{metrics.unpaidCount} pending invoices</p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Cancelled Orders</p>
-          <p className="font-mono text-xl font-bold text-red-700 tabular-nums">
+          <p className="font-mono text-base sm:text-xl font-bold text-red-700 tabular-nums">
             {metrics.cancelledCount}
           </p>
-          <p className="text-[11px] text-neutral-500 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-neutral-500 mt-1 font-mono tabular-nums break-words">
             {formatKES(metrics.cancelledTotal)} reversed
           </p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Active Repairs</p>
-          <p className="font-mono text-xl font-bold text-[#111315] tabular-nums">
+          <p className="font-mono text-base sm:text-xl font-bold text-[#111315] tabular-nums">
             {metrics.activeRepairsCount}
           </p>
           <p className="text-[11px] text-neutral-500 mt-1">
             {technicians.length} active technicians
           </p>
         </div>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="bg-white border border-neutral-200 rounded-xl p-3.5 sm:p-5 col-span-2 lg:col-span-1 min-w-0">
           <p className="text-xs text-neutral-500 mb-1">Low-Stock Alerts</p>
           <p
-    className={`font-mono text-xl font-bold tabular-nums ${metrics.lowStockCount > 0 ? "text-amber-700" : "text-[#0F766E]"}`}
+    className={`font-mono text-base sm:text-xl font-bold tabular-nums ${metrics.lowStockCount > 0 ? "text-amber-700" : "text-[#0F766E]"}`}
   >
             {metrics.lowStockCount}
           </p>
@@ -758,13 +758,13 @@ const OwnerDashboard = ({
     /* TAB 3: SALES, UNPAID & CANCELLED ORDERS */
   }
       {activeTab === "orders" && <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="p-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg">
+          <div className="p-3.5 sm:p-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg max-w-full">
               {["all", "paid", "unpaid", "cancelled"].map((f) => <button
     key={f}
     type="button"
     onClick={() => setOrderStatusFilter(f)}
-    className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize ${orderStatusFilter === f ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3 py-1.5 text-xs font-medium rounded-md capitalize ${orderStatusFilter === f ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
                   {f}
                 </button>)}
@@ -854,9 +854,9 @@ const OwnerDashboard = ({
     /* TAB 4: REPAIRS & TECHNICIAN ASSIGNMENT */
   }
       {activeTab === "repairs" && <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="p-5 border-b border-neutral-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Wrench className="w-4 h-4 text-[#0F766E]" />
+          <div className="p-4 sm:p-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Wrench className="w-4 h-4 text-[#0F766E] shrink-0" />
               <h2 className="font-display text-base font-semibold text-[#111315]">
                 Workshop Repairs &amp; Technician Assignment
               </h2>
@@ -959,7 +959,7 @@ const OwnerDashboard = ({
                 </h2>
               </div>
 
-              <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg self-start">
+              <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg self-start max-w-full">
                 <button
     type="button"
     onClick={() => {
@@ -997,31 +997,31 @@ const OwnerDashboard = ({
               </div>}
 
             {createdCredentialBanner && <div className="p-4 rounded-lg border border-emerald-200 bg-emerald-50 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-emerald-800" />
-                    <span className="text-xs font-semibold text-emerald-950">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <KeyRound className="w-4 h-4 text-emerald-800 shrink-0" />
+                    <span className="text-xs font-semibold text-emerald-950 break-words">
                       {createdCredentialBanner.isReset ? `New Password Issued for ${createdCredentialBanner.fullName}` : `Login Credentials Created for ${createdCredentialBanner.fullName}`}
                     </span>
                   </div>
                   <button
     type="button"
     onClick={() => setCreatedCredentialBanner(null)}
-    className="text-[11px] font-medium text-emerald-800 hover:underline"
+    className="text-[11px] font-medium text-emerald-800 hover:underline shrink-0"
   >
                     Dismiss
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2 bg-white border border-emerald-200 rounded-md p-3 text-xs">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white border border-emerald-200 rounded-md p-3 text-xs">
+                  <div className="min-w-0">
                     <span className="text-[11px] text-neutral-500 block">Login Username</span>
-                    <span className="font-mono font-bold text-[#111315]">
+                    <span className="font-mono font-bold text-[#111315] break-all">
                       {createdCredentialBanner.username}
                     </span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[11px] text-neutral-500 block">Password</span>
-                    <span className="font-mono font-bold text-[#111315]">
+                    <span className="font-mono font-bold text-[#111315] break-all">
                       {createdCredentialBanner.password}
                     </span>
                   </div>
@@ -1033,7 +1033,7 @@ const OwnerDashboard = ({
                   <span className="text-[11px] text-emerald-900 capitalize">
                     Role: {createdCredentialBanner.role} · {createdCredentialBanner.branchName}
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {onOpenStaffLoginScreen && <button
     type="button"
     onClick={onOpenStaffLoginScreen}
@@ -1192,7 +1192,7 @@ Password: ${createdCredentialBanner.password}`;
     const isPrimaryOwner = member.email === "ndurumwangi254@gmail.com";
     return <div
       key={member.email}
-      className="py-3 flex items-center justify-between gap-3 text-xs"
+      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs"
     >
                     <div className="min-w-0">
                       <p className="font-semibold text-[#111315] truncate">
@@ -1205,8 +1205,8 @@ Password: ${createdCredentialBanner.password}`;
                         {member.username ? `Username: ${member.username}` : member.email}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="text-right">
+                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                      <div className="text-left sm:text-right">
                         <span className="capitalize font-medium text-[#0F766E]">
                           {member.role}
                         </span>
@@ -1215,7 +1215,7 @@ Password: ${createdCredentialBanner.password}`;
                           {member.authMethod === "terminal_password" || member.authMethod === "password" ? "Password Login" : "Google"}
                         </p>
                       </div>
-                      {!isPrimaryOwner && <div className="flex items-center gap-1.5">
+                      {!isPrimaryOwner && <div className="flex flex-wrap items-center gap-1.5">
                           {(member.authMethod === "terminal_password" || member.authMethod === "password") && <button
       type="button"
       disabled={busy}
@@ -1223,7 +1223,7 @@ Password: ${createdCredentialBanner.password}`;
         setEditingPasswordFor(member);
         setResetPasswordInput("");
       }}
-      className="px-2 py-1 text-[11px] font-medium rounded-md border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100"
+      className="px-2 py-1 text-[11px] font-medium rounded-md border border-neutral-200 text-neutral-700 bg-white hover:bg-neutral-100 whitespace-nowrap"
     >
                               Reset Password
                             </button>}
@@ -1231,7 +1231,7 @@ Password: ${createdCredentialBanner.password}`;
       type="button"
       disabled={busy}
       onClick={() => handleToggleStaffActive(member)}
-      className={`px-2.5 py-1 text-[11px] font-medium rounded-md border ${member.active ? "text-red-700 border-red-200 bg-red-50 hover:bg-red-100" : "text-[#0F766E] border-emerald-200 bg-emerald-50 hover:bg-emerald-100"}`}
+      className={`px-2.5 py-1 text-[11px] font-medium rounded-md border whitespace-nowrap ${member.active ? "text-red-700 border-red-200 bg-red-50 hover:bg-red-100" : "text-[#0F766E] border-emerald-200 bg-emerald-50 hover:bg-emerald-100"}`}
     >
                             {member.active ? "Suspend" : "Activate"}
                           </button>
@@ -1255,7 +1255,7 @@ Password: ${createdCredentialBanner.password}`;
     onSubmit={handleResetStaffPassword}
     className="p-4 rounded-lg border border-neutral-200 bg-neutral-50 space-y-3"
   >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#111315]">
                     Set New Password for {editingPasswordFor.fullName}
                   </span>
@@ -1272,7 +1272,7 @@ Password: ${createdCredentialBanner.password}`;
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex-1 min-w-[180px]">
+                  <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[180px]">
                     <input
     type={showResetPassword ? "text" : "password"}
     required
@@ -1470,7 +1470,7 @@ Password: ${createdCredentialBanner.password}`;
     className="w-full px-3 py-2 text-xs font-mono tracking-[0.35em] border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
   />
               </div>
-              <div className="md:col-span-4 flex items-center gap-2">
+              <div className="md:col-span-4 flex flex-wrap items-center gap-2">
                 <button
     type="submit"
     disabled={portalPinBusy || portalPinInput.length !== 4}
@@ -1493,11 +1493,11 @@ Password: ${createdCredentialBanner.password}`;
             </p>
           </div>
 
-          <div className="lg:col-span-12 bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
+          <div className="lg:col-span-12 bg-white border border-neutral-200 rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#0F766E]" />
-                <div>
+              <div className="flex items-center gap-2 min-w-0">
+                <Smartphone className="w-4 h-4 text-[#0F766E] shrink-0" />
+                <div className="min-w-0">
                   <h2 className="font-display text-base font-semibold text-[#111315]">
                     M-Pesa Daraja STK Push Integration
                   </h2>
@@ -1506,7 +1506,7 @@ Password: ${createdCredentialBanner.password}`;
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {mpesaStatus && <span
     className={`px-2.5 py-1 text-[11px] font-mono rounded-md border ${mpesaStatus.configured ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-amber-50 text-amber-900 border-amber-200"}`}
   >

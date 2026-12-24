@@ -1002,13 +1002,33 @@ def api_pos_create_repair() -> tuple[Response, int]:
     )
     if not all(isinstance(body.get(k), str) for k in required_strs):
         return jsonify({"error": "Missing required repair intake details."}), 400
+    loc_id = body["locationId"].strip()
+    cust_name = body["customerName"].strip()
+    cust_phone = body["customerPhone"].strip()
+    dev_brand = body["deviceBrand"].strip()
+    dev_model = body["deviceModel"].strip()
+    issue_desc = body["issueDescription"].strip()
+    if not loc_id or not re.fullmatch(r"[a-zA-Z0-9_\-]{1,128}", loc_id):
+        return jsonify({"error": "Invalid branch location."}), 400
+    if len(cust_name) < 1 or len(cust_name) > 100:
+        return jsonify({"error": "Customer name is required (max 100 characters)."}), 400
+    if len(cust_phone) < 5 or len(cust_phone) > 30:
+        return jsonify({"error": "Customer phone number must be between 5 and 30 characters."}), 400
+    if len(dev_brand) < 1 or len(dev_brand) > 60:
+        return jsonify({"error": "Device brand is required (max 60 characters)."}), 400
+    if len(dev_model) < 1 or len(dev_model) > 80:
+        return jsonify({"error": "Device model is required (max 80 characters)."}), 400
+    if len(issue_desc) < 3 or len(issue_desc) > 400:
+        return jsonify({"error": "Issue description must be between 3 and 400 characters."}), 400
     try:
         est_cost = float(body.get("estimatedCost") or 0)
+        if est_cost < 0:
+            return jsonify({"error": "Estimated cost cannot be negative."}), 400
     except (TypeError, ValueError):
-        est_cost = 0.0
+        return jsonify({"error": "Estimated cost must be a valid number."}), 400
     try:
         repair = create_repair_in_store(
-            location_id=body["locationId"],
+            location_id=loc_id,
             customer_name=body["customerName"],
             customer_phone=body["customerPhone"],
             device_brand=body["deviceBrand"],

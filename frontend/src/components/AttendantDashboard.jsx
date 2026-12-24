@@ -352,8 +352,25 @@ const AttendantDashboard = ({
   };
   const handleCreateRepair = async (e) => {
     e.preventDefault();
-    if (!repCustomerName.trim() || !repCustomerPhone.trim() || !repBrand.trim() || !repModel.trim() || !repIssue.trim()) {
+    const cleanName = repCustomerName.trim();
+    const cleanPhone = repCustomerPhone.trim();
+    const cleanBrand = repBrand.trim();
+    const cleanModel = repModel.trim();
+    const cleanIssue = repIssue.trim();
+    if (!cleanName || !cleanPhone || !cleanBrand || !cleanModel || !cleanIssue) {
       showNotice("err", "Complete customer, device, and issue details.");
+      return;
+    }
+    if (!selectedLocationId || !locations.some((loc) => loc.id === selectedLocationId)) {
+      showNotice("err", "Select a valid shop branch before creating a repair ticket.");
+      return;
+    }
+    if (cleanPhone.length < 5 || cleanPhone.length > 30) {
+      showNotice("err", "Customer phone number must be between 5 and 30 characters.");
+      return;
+    }
+    if (cleanIssue.length < 3 || cleanIssue.length > 400) {
+      showNotice("err", "Issue description must be between 3 and 400 characters.");
       return;
     }
     setRepSubmitting(true);
@@ -361,7 +378,7 @@ const AttendantDashboard = ({
       const tech = technicians.find((t) => t.uid === repTechUid);
       const created = await createRepairTicket({
         locationId: selectedLocationId,
-        customerName: repCustomerName,
+        customerName: cleanName,
         customerPhone: repCustomerPhone,
         deviceBrand: repBrand,
         deviceModel: repModel,
@@ -439,40 +456,40 @@ const AttendantDashboard = ({
       {
     /* Toolbar: Segmented Tabs + Branch Switcher */
   }
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-neutral-200 rounded-xl p-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 bg-white border border-neutral-200 rounded-xl p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg max-w-full">
           <button
     type="button"
     onClick={() => setActiveTab("pos")}
-    className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${activeTab === "pos" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md transition-colors whitespace-normal sm:whitespace-nowrap text-left sm:text-center ${activeTab === "pos" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
             POS Counter
           </button>
           <button
     type="button"
     onClick={() => setActiveTab("unpaid")}
-    className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${activeTab === "unpaid" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md transition-colors whitespace-normal sm:whitespace-nowrap text-left sm:text-center ${activeTab === "unpaid" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
             Unpaid Sales ({unpaidSales.length})
           </button>
           <button
     type="button"
     onClick={() => setActiveTab("history")}
-    className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${activeTab === "history" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md transition-colors whitespace-normal sm:whitespace-nowrap text-left sm:text-center ${activeTab === "history" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
             Orders &amp; Cancellations ({cancelledSalesCount} cancelled)
           </button>
           <button
     type="button"
     onClick={() => setActiveTab("repairs")}
-    className={`px-3.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${activeTab === "repairs" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
+    className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-medium rounded-md transition-colors whitespace-normal sm:whitespace-nowrap text-left sm:text-center ${activeTab === "repairs" ? "bg-white text-[#111315] shadow-xs" : "text-neutral-600 hover:text-[#111315]"}`}
   >
             Repair Intake &amp; Pickup ({repairs.filter((r) => r.status === "ready_for_pickup").length} ready)
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <label htmlFor="pos-branch" className="text-xs font-medium text-neutral-500 whitespace-nowrap">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
+          <label htmlFor="pos-branch" className="text-xs font-medium text-neutral-500 whitespace-nowrap shrink-0">
             Active Branch:
           </label>
           <select
@@ -483,7 +500,7 @@ const AttendantDashboard = ({
       setCart([]);
       setCashReceived("");
     }}
-    className="px-3 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+    className="w-full sm:w-auto min-w-0 flex-1 sm:flex-initial px-3 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
   >
             {locations.map((loc) => <option key={loc.id} value={loc.id}>
                 {loc.name}
@@ -614,9 +631,9 @@ const AttendantDashboard = ({
               </div> : <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
                 {cart.map((item) => <div
     key={item.inventoryId}
-    className="flex items-center justify-between gap-3 py-2 border-b border-neutral-100 last:border-b-0"
+    className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 py-2 border-b border-neutral-100 last:border-b-0"
   >
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 basis-full sm:basis-auto">
                       <p className="text-xs font-semibold text-[#111315] truncate">
                         {item.productName}
                       </p>
@@ -688,7 +705,7 @@ const AttendantDashboard = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-medium text-neutral-600 mb-1">
                   Payment Mode
@@ -1012,6 +1029,8 @@ const AttendantDashboard = ({
                 <input
     type="tel"
     required
+    minLength={5}
+    maxLength={30}
     value={repCustomerPhone}
     onChange={(e) => setRepCustomerPhone(e.target.value)}
     placeholder="0712 345 678"
@@ -1098,6 +1117,8 @@ const AttendantDashboard = ({
               <textarea
     rows={3}
     required
+    minLength={3}
+    maxLength={400}
     value={repIssue}
     onChange={(e) => setRepIssue(e.target.value)}
     placeholder="Describe fault, screen damage, or diagnostic request..."

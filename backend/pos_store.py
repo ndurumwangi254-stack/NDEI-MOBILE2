@@ -657,9 +657,37 @@ def create_repair_in_store(
     created_by_uid: str,
 ) -> dict[str, Any]:
     with _store_session(write=True) as state:
-        loc_exists = any(l.get("id") == location_id for l in state["locations"])
+        loc_id = location_id.strip()
+        if not loc_id or len(loc_id) > 128 or not all(
+            ch.isalnum() or ch in ("_", "-") for ch in loc_id
+        ):
+            raise ValueError("Invalid branch location ID.")
+        loc_exists = any(l.get("id") == loc_id for l in state["locations"])
         if not loc_exists:
             raise ValueError("Selected branch location not found.")
+
+        clean_customer_name = customer_name.strip()[:100]
+        clean_customer_phone = customer_phone.strip()
+        clean_brand = device_brand.strip()[:60]
+        clean_model = device_model.strip()[:80]
+        clean_imei = imei_or_serial.strip()[:64]
+        clean_issue = issue_description.strip()
+        clean_creator_uid = created_by_uid.strip()
+
+        if len(clean_customer_name) < 1:
+            raise ValueError("Customer name is required.")
+        if len(clean_customer_phone) < 5 or len(clean_customer_phone) > 30:
+            raise ValueError("Customer phone number must be between 5 and 30 characters.")
+        if len(clean_brand) < 1:
+            raise ValueError("Device brand is required.")
+        if len(clean_model) < 1:
+            raise ValueError("Device model is required.")
+        if len(clean_issue) < 3 or len(clean_issue) > 400:
+            raise ValueError("Issue description must be between 3 and 400 characters.")
+        if not clean_creator_uid or len(clean_creator_uid) > 128 or not all(
+            ch.isalnum() or ch in ("_", "-") for ch in clean_creator_uid
+        ):
+            raise ValueError("Invalid staff account identifier.")
 
         ts = now_ts()
         year = time.gmtime().tm_year
@@ -667,17 +695,17 @@ def create_repair_in_store(
         repair: dict[str, Any] = {
             "id": make_server_id("rep"),
             "ticketNumber": f"REP-{year}-{random.randint(1000, 9999)}",
-            "locationId": location_id,
-            "customerName": customer_name.strip()[:100],
-            "customerPhone": customer_phone.strip()[:30],
-            "deviceBrand": device_brand.strip()[:60],
-            "deviceModel": device_model.strip()[:80],
-            "imeiOrSerial": imei_or_serial.strip()[:64],
-            "issueDescription": issue_description.strip()[:400],
+            "locationId": loc_id,
+            "customerName": clean_customer_name,
+            "customerPhone": clean_customer_phone,
+            "deviceBrand": clean_brand,
+            "deviceModel": clean_model,
+            "imeiOrSerial": clean_imei,
+            "issueDescription": clean_issue,
             "status": "received",
-            "assignedTechnicianUid": assigned_technician_uid,
-            "assignedTechnicianName": assigned_technician_name or "Unassigned",
-            "createdByUid": created_by_uid,
+            "assignedTechnicianUid": assigned_technician_uid.strip()[:128],
+            "assignedTechnicianName": (assigned_technician_name or "Unassigned").strip()[:100] or "Unassigned",
+            "createdByUid": clean_creator_uid,
             "diagnosisNotes": "",
             "partsUsed": [],
             "estimatedCost": est,

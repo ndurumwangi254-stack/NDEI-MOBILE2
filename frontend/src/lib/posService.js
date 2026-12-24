@@ -225,8 +225,25 @@ async function replayPendingSyncToFirestore() {
         ackedIds.push(syncId);
       } else if (kind === "create_repair") {
         const repair = op.repair;
+        if (!repair || !repair.id || !repair.locationId) {
+          throw new Error("Repair sync op is missing repair ID or branch location.");
+        }
+        const phone = String(repair.customerPhone || "").trim();
+        const issue = String(repair.issueDescription || "").trim();
+        if (phone.length < 5 || phone.length > 30) {
+          throw new Error(`Repair ${repair.ticketNumber || repair.id} has an invalid phone number (must be 5-30 chars).`);
+        }
+        if (issue.length < 3 || issue.length > 400) {
+          throw new Error(`Repair ${repair.ticketNumber || repair.id} has an invalid issue description (must be 3-400 chars).`);
+        }
+        const locSnap = await getDoc(doc(db, "locations", String(repair.locationId)));
+        if (!locSnap.exists()) {
+          throw new Error(`Branch location "${repair.locationId}" does not exist in Firestore yet.`);
+        }
         await setDoc(doc(db, "repairs", repair.id), {
           ...repair,
+          customerPhone: phone,
+          issueDescription: issue,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
