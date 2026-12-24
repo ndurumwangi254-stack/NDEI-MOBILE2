@@ -86,13 +86,32 @@ function PosApplication() {
   const [terminalBusy, setTerminalBusy] = useState(false);
   const [terminalError, setTerminalError] = useState(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
-  const [portalUnlocked, setPortalUnlocked] = useState(() => {
+  const [portalUnlocked, setPortalUnlocked] = useState(false);
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+  const lockStaffPortal = useCallback(() => {
+    setPortalUnlocked(false);
+    setPinModalOpen(false);
     try {
-      return Boolean(sessionStorage.getItem(PORTAL_UNLOCK_KEY));
+      sessionStorage.removeItem(PORTAL_UNLOCK_KEY);
     } catch {
-      return false;
     }
-  });
+  }, []);
+  const handleBackToStorefront = useCallback(() => {
+    lockStaffPortal();
+    setView("landing");
+  }, [lockStaffPortal]);
+  useEffect(() => {
+    if (view === "landing") {
+      setPortalUnlocked(false);
+      try {
+        sessionStorage.removeItem(PORTAL_UNLOCK_KEY);
+      } catch {
+      }
+    }
+  }, [view]);
   useEffect(() => {
     try {
       if (terminalLocked) {
@@ -163,7 +182,9 @@ function PosApplication() {
           } else {
             setActiveWorkspaceRole(synced.role);
           }
-          setView("workspace");
+          if (viewRef.current !== "landing") {
+            setView("workspace");
+          }
         }
       } catch (err) {
         setAuthError(err instanceof Error ? err.message : "Unable to verify staff profile.");
@@ -435,11 +456,7 @@ function PosApplication() {
     setActiveStaffOperator(null);
     setTerminalLocked(false);
     setAccessDenied(false);
-    setPortalUnlocked(false);
-    try {
-      sessionStorage.removeItem(PORTAL_UNLOCK_KEY);
-    } catch {
-    }
+    lockStaffPortal();
     if (firebaseUser) {
       await signOut(auth);
     }
@@ -447,12 +464,9 @@ function PosApplication() {
     setView("landing");
   };
   const handleOpenStaffPortal = async () => {
-    if (activeSessionProfile) {
-      setView("workspace");
-      return;
-    }
+    const nextView = activeSessionProfile ? "workspace" : "auth";
     if (portalUnlocked) {
-      setView("auth");
+      setView(nextView);
       return;
     }
     try {
@@ -460,7 +474,7 @@ function PosApplication() {
       if (status.enabled) {
         setPinModalOpen(true);
       } else {
-        setView("auth");
+        setView(nextView);
       }
     } catch {
       setPinModalOpen(true);
@@ -474,7 +488,7 @@ function PosApplication() {
     } catch {
     }
     setAuthError(null);
-    setView("auth");
+    setView(activeSessionProfile ? "workspace" : "auth");
   };
   const activeSessionProfile = directStaffProfile || profile;
   if (view === "landing") {
@@ -493,7 +507,7 @@ function PosApplication() {
       onSelectPortal={setSelectedPortal}
       onGoogleSignIn={handleGoogleSignIn}
       onPasswordSignIn={handlePasswordSignIn}
-      onBackToStorefront={() => setView("landing")}
+      onBackToStorefront={handleBackToStorefront}
       onSignOut={handleSignOut}
       authLoading={authLoading}
       authError={authError}
@@ -508,7 +522,7 @@ function PosApplication() {
           <div className="max-w-[1120px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
             <button
       type="button"
-      onClick={() => setView("landing")}
+      onClick={handleBackToStorefront}
       className="inline-flex items-center gap-2 text-sm font-medium text-neutral-600 hover:text-[#111315]"
     >
               <Store className="w-4 h-4" />
@@ -705,7 +719,7 @@ function PosApplication() {
 
             <button
     type="button"
-    onClick={() => setView("landing")}
+    onClick={handleBackToStorefront}
     className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-100 rounded-lg hover:bg-neutral-200 whitespace-nowrap"
   >
               <Store className="w-3.5 h-3.5 shrink-0" />
