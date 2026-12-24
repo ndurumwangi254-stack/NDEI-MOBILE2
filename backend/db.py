@@ -177,6 +177,16 @@ def load_full_state_from_pg(conn: Any, default_state: dict[str, Any]) -> dict[st
         elif row and isinstance(row[0], dict):
             state["syncedAt"] = int(row[0].get("value") or 0)
 
+        cur.execute("SELECT value_json FROM pos_meta WHERE key = 'portalPin'")
+        pin_row = cur.fetchone()
+        if pin_row and isinstance(pin_row[0], dict):
+            raw_hash = pin_row[0].get("hash")
+            state["portalPinHash"] = str(raw_hash) if isinstance(raw_hash, str) and raw_hash else None
+            raw_updated = pin_row[0].get("updatedAt")
+            state["portalPinUpdatedAt"] = (
+                int(raw_updated) if isinstance(raw_updated, (int, float)) else 0
+            )
+
         cur.execute("SELECT data FROM locations ORDER BY id ASC")
         state["locations"] = [r[0] for r in cur.fetchall() if isinstance(r[0], dict)]
 
@@ -226,6 +236,21 @@ def save_full_state_to_pg(conn: Any, state: dict[str, Any]) -> None:
                     updated_at = EXCLUDED.updated_at
             """,
             (_j(synced_at), now_ms),
+        )
+
+        portal_pin_payload = {
+            "hash": state.get("portalPinHash") or None,
+            "updatedAt": _ts_to_ms(state.get("portalPinUpdatedAt"), 0),
+        }
+        cur.execute(
+            """
+            INSERT INTO pos_meta (key, value_json, updated_at)
+            VALUES ('portalPin', %s::jsonb, %s)
+            ON CONFLICT (key) DO UPDATE
+                SET value_json = EXCLUDED.value_json,
+                    updated_at = EXCLUDED.updated_at
+            """,
+            (_j(portal_pin_payload), now_ms),
         )
 
         # Replace each collection atomically inside the caller's transaction

@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Lock,
   PackagePlus,
   Plus,
   Printer,
@@ -23,12 +24,14 @@ import {
   createStaffCredentials,
   createStoreLocation,
   fetchMpesaIntegrationStatus,
+  fetchPortalPinConfig,
   formatKES,
   removeStaffMember,
   settleUnpaidSale,
   toggleStaffMemberActive,
   transferStockBetweenLocations,
   updateOrUpgradeStaffPassword,
+  updatePortalPinConfig,
   updateRepairJob,
   uploadProductPhoto,
   upsertStaffDirectoryMember
@@ -114,6 +117,13 @@ const OwnerDashboard = ({
   const [locAddress, setLocAddress] = useState("");
   const [locPhone, setLocPhone] = useState("");
   const [locHours, setLocHours] = useState("Mon\u2013Sat 8:00 AM \u2013 7:30 PM");
+  const [portalPinConfig, setPortalPinConfig] = useState({ enabled: false, updatedAt: 0 });
+  const [portalPinLoading, setPortalPinLoading] = useState(false);
+  const [portalPinInput, setPortalPinInput] = useState("");
+  const [portalPinConfirm, setPortalPinConfirm] = useState("");
+  const [showPortalPinInput, setShowPortalPinInput] = useState(false);
+  const [portalPinBusy, setPortalPinBusy] = useState(false);
+  const [portalPinError, setPortalPinError] = useState(null);
   const locationsMap = useMemo(() => {
     const m = {};
     locations.forEach((l) => {
@@ -195,8 +205,60 @@ const OwnerDashboard = ({
       setMpesaLoading(false);
     }
   };
+  const loadPortalPinConfig = async () => {
+    setPortalPinLoading(true);
+    try {
+      const cfg = await fetchPortalPinConfig();
+      setPortalPinConfig(cfg);
+    } catch {
+    } finally {
+      setPortalPinLoading(false);
+    }
+  };
+  const handleSavePortalPin = async (e) => {
+    e.preventDefault();
+    setPortalPinError(null);
+    const cleaned = portalPinInput.trim();
+    if (!/^\d{4}$/.test(cleaned)) {
+      setPortalPinError("PIN must be exactly 4 numeric digits.");
+      return;
+    }
+    if (cleaned !== portalPinConfirm.trim()) {
+      setPortalPinError("PIN confirmation does not match.");
+      return;
+    }
+    setPortalPinBusy(true);
+    try {
+      const res = await updatePortalPinConfig({ pin: cleaned });
+      setPortalPinConfig(res);
+      setPortalPinInput("");
+      setPortalPinConfirm("");
+      setShowPortalPinInput(false);
+      showToast("ok", "Staff Portal unlock PIN saved.");
+    } catch (err) {
+      setPortalPinError(err instanceof Error ? err.message : "Failed to save Staff Portal PIN.");
+    } finally {
+      setPortalPinBusy(false);
+    }
+  };
+  const handleRemovePortalPin = async () => {
+    setPortalPinError(null);
+    setPortalPinBusy(true);
+    try {
+      const res = await updatePortalPinConfig({ clear: true });
+      setPortalPinConfig(res);
+      setPortalPinInput("");
+      setPortalPinConfirm("");
+      showToast("ok", "Staff Portal unlock PIN removed.");
+    } catch (err) {
+      setPortalPinError(err instanceof Error ? err.message : "Failed to remove Staff Portal PIN.");
+    } finally {
+      setPortalPinBusy(false);
+    }
+  };
   React.useEffect(() => {
     void loadMpesaStatus();
+    void loadPortalPinConfig();
   }, []);
   const updateProdPhoto = (blob, nextPreview) => {
     if (prodPhotoPreview && prodPhotoPreview.startsWith("blob:")) {
@@ -1327,6 +1389,110 @@ Password: ${createdCredentialBanner.password}`;
           {
     /* M-Pesa Daraja Integration & Recent STK Transactions */
   }
+          <div className="lg:col-span-12 bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 text-[#0F766E]" />
+                <div>
+                  <h2 className="font-display text-base font-semibold text-[#111315]">
+                    Staff Portal Unlock PIN
+                  </h2>
+                  <p className="text-xs text-neutral-500">
+                    Require a 4-digit PIN before opening the Owner &amp; Staff login dashboard from the shop website. Only the owner can change or revoke it.
+                  </p>
+                </div>
+              </div>
+              <span
+    className={`px-2.5 py-1 text-[11px] font-medium rounded-md border self-start sm:self-auto ${portalPinConfig.enabled ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-neutral-50 text-neutral-600 border-neutral-200"}`}
+  >
+                {portalPinLoading ? "Checking..." : portalPinConfig.enabled ? "PIN Lock Active" : "Not Set"}
+              </span>
+            </div>
+
+            {portalPinError && <div className="p-3 rounded-lg border border-red-200 bg-red-50 text-xs text-red-800">
+                {portalPinError}
+              </div>}
+
+            <form onSubmit={handleSavePortalPin} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-4">
+                <label
+    htmlFor="owner-portal-pin"
+    className="block text-[11px] font-medium text-neutral-600 mb-1"
+  >
+                  {portalPinConfig.enabled ? "New 4-Digit PIN" : "Set 4-Digit PIN"}
+                </label>
+                <div className="relative">
+                  <input
+    id="owner-portal-pin"
+    type={showPortalPinInput ? "text" : "password"}
+    inputMode="numeric"
+    pattern="\d{4}"
+    maxLength={4}
+    autoComplete="new-password"
+    value={portalPinInput}
+    onChange={(e) => {
+      setPortalPinInput(e.target.value.replace(/\D/g, "").slice(0, 4));
+      if (portalPinError) setPortalPinError(null);
+    }}
+    placeholder="4 digits"
+    className="w-full pl-3 pr-9 py-2 text-xs font-mono tracking-[0.35em] border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+  />
+                  <button
+    type="button"
+    onClick={() => setShowPortalPinInput((s) => !s)}
+    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
+    aria-label={showPortalPinInput ? "Hide PIN" : "Show PIN"}
+  >
+                    {showPortalPinInput ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+              <div className="md:col-span-4">
+                <label
+    htmlFor="owner-portal-pin-confirm"
+    className="block text-[11px] font-medium text-neutral-600 mb-1"
+  >
+                  Confirm 4-Digit PIN
+                </label>
+                <input
+    id="owner-portal-pin-confirm"
+    type={showPortalPinInput ? "text" : "password"}
+    inputMode="numeric"
+    pattern="\d{4}"
+    maxLength={4}
+    autoComplete="new-password"
+    value={portalPinConfirm}
+    onChange={(e) => {
+      setPortalPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 4));
+      if (portalPinError) setPortalPinError(null);
+    }}
+    placeholder="Re-enter 4 digits"
+    className="w-full px-3 py-2 text-xs font-mono tracking-[0.35em] border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]"
+  />
+              </div>
+              <div className="md:col-span-4 flex items-center gap-2">
+                <button
+    type="submit"
+    disabled={portalPinBusy || portalPinInput.length !== 4}
+    className="px-4 py-2 text-xs font-medium text-white bg-[#0F766E] rounded-lg hover:bg-[#0D625B] disabled:opacity-50 whitespace-nowrap"
+  >
+                  {portalPinBusy ? "Saving..." : portalPinConfig.enabled ? "Update PIN" : "Enable PIN Lock"}
+                </button>
+                {portalPinConfig.enabled && <button
+    type="button"
+    disabled={portalPinBusy}
+    onClick={() => void handleRemovePortalPin()}
+    className="px-3 py-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50 whitespace-nowrap"
+  >
+                    Revoke PIN
+                  </button>}
+              </div>
+            </form>
+            <p className="text-[11px] text-neutral-500 leading-relaxed">
+              The PIN is stored as a one-way hash and cannot be viewed again once saved. Shoppers can browse the storefront normally while the Staff Portal button stays protected until this PIN is entered.
+            </p>
+          </div>
+
           <div className="lg:col-span-12 bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-3">
               <div className="flex items-center gap-2">

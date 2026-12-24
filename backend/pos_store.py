@@ -75,6 +75,8 @@ def make_server_id(prefix: str) -> str:
 def _default_state() -> dict[str, Any]:
     return {
         "syncedAt": 0,
+        "portalPinHash": None,
+        "portalPinUpdatedAt": 0,
         "locations": [],
         "products": [],
         "inventory": [],
@@ -95,8 +97,15 @@ def _load_store_from_disk() -> dict[str, Any]:
         parsed = json.loads(STORE_FILE.read_text(encoding="utf-8"))
         if not isinstance(parsed, dict):
             return _default_state()
+        raw_pin_hash = parsed.get("portalPinHash")
         return {
             "syncedAt": parsed["syncedAt"] if isinstance(parsed.get("syncedAt"), (int, float)) else 0,
+            "portalPinHash": raw_pin_hash if isinstance(raw_pin_hash, str) and raw_pin_hash else None,
+            "portalPinUpdatedAt": (
+                int(parsed["portalPinUpdatedAt"])
+                if isinstance(parsed.get("portalPinUpdatedAt"), (int, float))
+                else 0
+            ),
             "locations": parsed["locations"] if isinstance(parsed.get("locations"), list) else [],
             "products": parsed["products"] if isinstance(parsed.get("products"), list) else [],
             "inventory": parsed["inventory"] if isinstance(parsed.get("inventory"), list) else [],
@@ -187,6 +196,27 @@ def get_store_state() -> dict[str, Any]:
         return state
 
 
+def get_portal_pin_config() -> dict[str, Any]:
+    with _store_session(write=False) as state:
+        pin_hash = state.get("portalPinHash")
+        return {
+            "enabled": isinstance(pin_hash, str) and len(pin_hash) > 0,
+            "pinHash": pin_hash if isinstance(pin_hash, str) and pin_hash else None,
+            "updatedAt": int(state.get("portalPinUpdatedAt") or 0),
+        }
+
+
+def set_portal_pin_config(pin_hash: str | None) -> dict[str, Any]:
+    with _store_session(write=True) as state:
+        now_ms = int(time.time() * 1000)
+        state["portalPinHash"] = pin_hash if pin_hash else None
+        state["portalPinUpdatedAt"] = now_ms if pin_hash else 0
+        return {
+            "enabled": bool(state["portalPinHash"]),
+            "updatedAt": int(state["portalPinUpdatedAt"]),
+        }
+
+
 def find_staff_directory_member(login_identifier: str) -> dict[str, Any] | None:
     clean = login_identifier.strip().lower()
     if not clean:
@@ -196,8 +226,8 @@ def find_staff_directory_member(login_identifier: str) -> dict[str, Any] | None:
         for member in state["staffDirectory"]:
             if not isinstance(member, dict):
                 continue
-            m_email = str(member.get("email", "")).lower()
-            m_user = str(member.get("username", "")).lower()
+            m_email = str(member.get("email") or "").strip().lower()
+            m_user = str(member.get("username") or "").strip().lower()
             if m_email == email_candidate or (m_user and m_user == clean):
                 return member
     return None

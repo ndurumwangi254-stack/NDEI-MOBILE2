@@ -114,13 +114,22 @@ async function getOwnerBearerHeader() {
 }
 async function syncSnapshotToServer(snapshot) {
   const headers = await getOwnerBearerHeader();
-  if (!headers) return;
-  await fetch("/api/pos/sync-snapshot", {
-    method: "POST",
-    headers,
-    body: JSON.stringify(snapshot)
-  }).catch(() => {
-  });
+  if (!headers) return false;
+  try {
+    const resp = await fetch("/api/pos/sync-snapshot", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(snapshot)
+    });
+    if (!resp.ok) {
+      console.warn("Staff snapshot sync returned HTTP", resp.status);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("Staff snapshot sync failed:", err);
+    return false;
+  }
 }
 async function replayPendingSyncToFirestore() {
   const headers = await getOwnerBearerHeader();
@@ -264,13 +273,22 @@ async function replayPendingSyncToFirestore() {
 }
 async function pushStaffSyncToServer(payload) {
   const headers = await getOwnerBearerHeader();
-  if (!headers) return;
-  await fetch("/api/pos/staff-sync", {
-    method: "POST",
-    headers,
-    body: JSON.stringify(payload)
-  }).catch(() => {
-  });
+  if (!headers) return false;
+  try {
+    const resp = await fetch("/api/pos/staff-sync", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      console.warn("Staff directory sync returned HTTP", resp.status);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("Staff directory sync failed:", err);
+    return false;
+  }
 }
 function makeId(prefix) {
   const rand = Math.random().toString(36).substring(2, 8);
@@ -1317,6 +1335,7 @@ async function updateOrUpgradeStaffPassword(params) {
     throw new Error(hashJson.error || "Unable to hash updated password.");
   }
   await updateDoc(doc(db, "staff_directory", emailKey), {
+    authMethod: "terminal_password",
     passwordHash: hashJson.passwordHash,
     updatedAt: serverTimestamp()
   });
@@ -1472,6 +1491,64 @@ async function checkMpesaStkStatus(checkoutRequestId) {
   }
   return data;
 }
+async function fetchPortalPinStatus() {
+  const resp = await fetch("/api/portal-pin/status", { cache: "no-store" });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || "Unable to check Staff Portal lock status.");
+  }
+  return { enabled: Boolean(data.enabled) };
+}
+async function verifyPortalPin(pin) {
+  const resp = await fetch("/api/portal-pin/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pin })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || "Incorrect Staff Portal PIN. Please try again.");
+  }
+  return {
+    unlocked: Boolean(data.unlocked),
+    enabled: data.enabled !== false,
+    unlockToken: data.unlockToken || null
+  };
+}
+async function fetchPortalPinConfig() {
+  const headers = await getOwnerBearerHeader();
+  if (!headers) {
+    throw new Error("Owner Google sign-in required.");
+  }
+  const resp = await fetch("/api/portal-pin/config", { headers, cache: "no-store" });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || "Unable to load Staff Portal PIN settings.");
+  }
+  return {
+    enabled: Boolean(data.enabled),
+    updatedAt: Number(data.updatedAt || 0)
+  };
+}
+async function updatePortalPinConfig(params) {
+  const headers = await getOwnerBearerHeader();
+  if (!headers) {
+    throw new Error("Owner Google sign-in required.");
+  }
+  const resp = await fetch("/api/portal-pin/config", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(params.clear ? { clear: true } : { pin: params.pin })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data.error || "Unable to update Staff Portal PIN.");
+  }
+  return {
+    enabled: Boolean(data.enabled),
+    updatedAt: Number(data.updatedAt || 0)
+  };
+}
 export {
   STAFF_LOGIN_DOMAIN,
   addStockToLocation,
@@ -1485,6 +1562,8 @@ export {
   dispensePosSale,
   fetchDirectStaffWorkspace,
   fetchMpesaIntegrationStatus,
+  fetchPortalPinConfig,
+  fetchPortalPinStatus,
   formatKES,
   getActiveStaffSessionToken,
   hydrateStaffWorkspace,
@@ -1501,8 +1580,10 @@ export {
   toggleStaffMemberActive,
   transferStockBetweenLocations,
   updateOrUpgradeStaffPassword,
+  updatePortalPinConfig,
   updateRepairJob,
   uploadProductPhoto,
   upsertStaffDirectoryMember,
+  verifyPortalPin,
   verifyTerminalStaffCredentials
 };

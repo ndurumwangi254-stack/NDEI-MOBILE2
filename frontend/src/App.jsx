@@ -16,6 +16,7 @@ import { AuthPortal } from "./components/AuthPortal";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { LandingPage } from "./components/LandingPage";
 import { OwnerDashboard } from "./components/OwnerDashboard";
+import { PortalPinModal } from "./components/PortalPinModal";
 import { TechnicianDashboard } from "./components/TechnicianDashboard";
 import {
   auth,
@@ -27,6 +28,7 @@ import {
 } from "./lib/firebase";
 import {
   fetchDirectStaffWorkspace,
+  fetchPortalPinStatus,
   loginDirectStaff,
   normalizeStaffLoginToEmail,
   replayPendingSyncToFirestore,
@@ -45,6 +47,7 @@ function sortByCreatedDesc(items) {
 }
 const TERMINAL_LOCK_KEY = "ndei_terminal_locked";
 const TERMINAL_OPERATOR_KEY = "ndei_terminal_operator";
+const PORTAL_UNLOCK_KEY = "ndei_portal_unlock_token";
 function PosApplication() {
   const [view, setView] = useState("landing");
   const [selectedPortal, setSelectedPortal] = useState("owner");
@@ -82,6 +85,14 @@ function PosApplication() {
   const [showTerminalPassword, setShowTerminalPassword] = useState(false);
   const [terminalBusy, setTerminalBusy] = useState(false);
   const [terminalError, setTerminalError] = useState(null);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [portalUnlocked, setPortalUnlocked] = useState(() => {
+    try {
+      return Boolean(sessionStorage.getItem(PORTAL_UNLOCK_KEY));
+    } catch {
+      return false;
+    }
+  });
   useEffect(() => {
     try {
       if (terminalLocked) {
@@ -424,23 +435,57 @@ function PosApplication() {
     setActiveStaffOperator(null);
     setTerminalLocked(false);
     setAccessDenied(false);
+    setPortalUnlocked(false);
+    try {
+      sessionStorage.removeItem(PORTAL_UNLOCK_KEY);
+    } catch {
+    }
     if (firebaseUser) {
       await signOut(auth);
     }
     setProfile(null);
     setView("landing");
   };
+  const handleOpenStaffPortal = async () => {
+    if (activeSessionProfile) {
+      setView("workspace");
+      return;
+    }
+    if (portalUnlocked) {
+      setView("auth");
+      return;
+    }
+    try {
+      const status = await fetchPortalPinStatus();
+      if (status.enabled) {
+        setPinModalOpen(true);
+      } else {
+        setView("auth");
+      }
+    } catch {
+      setPinModalOpen(true);
+    }
+  };
+  const handlePortalUnlocked = (unlockToken) => {
+    setPinModalOpen(false);
+    setPortalUnlocked(true);
+    try {
+      sessionStorage.setItem(PORTAL_UNLOCK_KEY, unlockToken || "1");
+    } catch {
+    }
+    setAuthError(null);
+    setView("auth");
+  };
   const activeSessionProfile = directStaffProfile || profile;
   if (view === "landing") {
-    return <LandingPage
-      onOpenStaffPortal={() => {
-        if (activeSessionProfile) {
-          setView("workspace");
-        } else {
-          setView("auth");
-        }
-      }}
-    />;
+    return <>
+        <LandingPage onOpenStaffPortal={() => void handleOpenStaffPortal()} />
+        <PortalPinModal
+      open={pinModalOpen}
+      onClose={() => setPinModalOpen(false)}
+      onUnlocked={handlePortalUnlocked}
+    />
+      </>;
   }
   if (view === "auth" || !activeSessionProfile) {
     return <AuthPortal

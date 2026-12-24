@@ -53,9 +53,11 @@ from backend.pos_store import (
     create_sale_in_store,
     find_mpesa_transaction_by_checkout_id,
     find_staff_directory_member,
+    get_portal_pin_config,
     get_store_state,
     list_recent_mpesa_transactions,
     make_server_id,
+    set_portal_pin_config,
     settle_sale_in_store,
     update_mpesa_transaction_in_store,
     update_repair_in_store,
@@ -100,6 +102,7 @@ SESSION_SECRET = _raw_secret if len(_raw_secret) >= 16 else secrets.token_hex(32
 
 _rate_lock = threading.Lock()
 _verify_attempts: dict[str, dict[str, float | int]] = {}
+_portal_pin_attempts: dict[str, dict[str, float | int]] = {}
 
 _vite_proc: subprocess.Popen[bytes] | None = None
 
@@ -180,6 +183,19 @@ def check_verify_rate_limit(client_key: str) -> bool:
             _verify_attempts[client_key] = {"count": 1, "resetAt": now_ms + 60_000}
             return True
         if int(entry["count"]) >= 25:
+            return False
+        entry["count"] = int(entry["count"]) + 1
+        return True
+
+
+def check_portal_pin_rate_limit(client_key: str) -> bool:
+    now_ms = int(time.time() * 1000)
+    with _rate_lock:
+        entry = _portal_pin_attempts.get(client_key)
+        if not entry or now_ms > int(entry["resetAt"]):
+            _portal_pin_attempts[client_key] = {"count": 1, "resetAt": now_ms + 60_000}
+            return True
+        if int(entry["count"]) >= 10:
             return False
         entry["count"] = int(entry["count"]) + 1
         return True
@@ -684,6 +700,125 @@ def api_staff_login() -> tuple[Response, int]:
         )
     except Exception:
         return jsonify({"error": "Credential verification failed."}), 500
+
+
+# ---------------------------------------------------------------------------
+# Staff Portal Unlock PIN Routes
+# ---------------------------------------------------------------------------
+
+
+@app.get("/api/portal-pin/status")
+def api_portal_pin_status() -> tuple[Response, int]:
+    cfg = get_portal_pin_config()
+    return jsonify({"enabled": bool(cfg["enabled"])}), 200
+
+
+@app.post("/api/portal-pin/verify")
+def api_portal_pin_verify() -> tuple[Response, int]:
+    body, err = _parse_json_dict()
+    if err is not None:
+        return err
+    assert body is not None
+
+    if not check_portal_pin_rate_limit(_client_ip()):
+        return (
+            jsonify(
+                {
+                    "unlocked": False,
+                    "error": "Too many PIN attempts. Please wait a minute and try again.",
+                }
+            ),
+            429,
+        )
+
+    cfg = get_portal_pin_config()
+    if not cfg["enabled"] or not cfg["pinHash"]:
+        return jsonify({"unlocked": True, "enabled": False}), 200
+
+    pin = body.get("pin")
+    if not isinstance(pin, str) or not re.fullmatch(r"\d{4}", pin.strip()):
+        return (
+            jsonify(
+                {
+                    "unlocked": False,
+                    "error": "Enter a valid 4-digit PIN.",
+                }
+            ),
+            400,
+        )
+
+    try:
+        valid = verify_password_scrypt(pin.strip(), str(cfg["pinHash"]))
+    except Exception:
+        return (
+            jsonify({"unlocked": False, "error": "Unable to verify PIN right now."}),
+            500,
+        )
+
+    if not valid:
+        return (
+            jsonify(
+                {
+                    "unlocked": False,
+                    "error": "Incorrect Staff Portal PIN. Please try again.",
+                }
+            ),
+            403,
+        )
+
+    unlock_token = sign_staff_token(
+        {
+            "uid": "portal_unlock",
+            "email": "portal@ndeimobile.local",
+            "role": "portal_unlock",
+            "scope": "portal_unlock",
+            "exp": int(time.time() * 1000) + 2 * 60 * 60 * 1000,
+        }
+    )
+    return jsonify({"unlocked": True, "enabled": True, "unlockToken": unlock_token}), 200
+
+
+@app.get("/api/portal-pin/config")
+@require_owner_auth
+def api_portal_pin_get_config() -> tuple[Response, int]:
+    cfg = get_portal_pin_config()
+    return (
+        jsonify(
+            {
+                "enabled": bool(cfg["enabled"]),
+                "updatedAt": int(cfg["updatedAt"] or 0),
+            }
+        ),
+        200,
+    )
+
+
+@app.post("/api/portal-pin/config")
+@require_owner_auth
+def api_portal_pin_set_config() -> tuple[Response, int]:
+    body, err = _parse_json_dict()
+    if err is not None:
+        return err
+    assert body is not None
+
+    if body.get("clear") is True:
+        result = set_portal_pin_config(None)
+        return jsonify({"ok": True, **result}), 200
+
+    pin = body.get("pin")
+    if not isinstance(pin, str) or not re.fullmatch(r"\d{4}", pin.strip()):
+        return (
+            jsonify({"error": "Staff Portal PIN must be exactly 4 numeric digits."}),
+            400,
+        )
+
+    try:
+        pin_hash = hash_password_scrypt(pin.strip())
+    except Exception:
+        return jsonify({"error": "Unable to secure Staff Portal PIN."}), 500
+
+    result = set_portal_pin_config(pin_hash)
+    return jsonify({"ok": True, **result}), 200
 
 
 # ---------------------------------------------------------------------------

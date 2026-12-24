@@ -636,6 +636,8 @@ def seed_localhost_store(reset: bool = False, staff_password: str = "password123
         else:
             final_state = {
                 "syncedAt": max(int(current.get("syncedAt") or 0), int(fresh["syncedAt"])),
+                "portalPinHash": current.get("portalPinHash"),
+                "portalPinUpdatedAt": int(current.get("portalPinUpdatedAt") or 0),
                 "locations": _merge_by_id(current.get("locations") or [], fresh["locations"]),
                 "products": _merge_by_id(current.get("products") or [], fresh["products"]),
                 "inventory": _merge_by_id(current.get("inventory") or [], fresh["inventory"]),
